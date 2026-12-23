@@ -53,6 +53,8 @@
     var db = {};
     await Promise.all(CRM.TABLES.map(async function (t) { try { db[t] = await store.list(t); } catch (e) { db[t] = []; if (S.me && S.me.role === "staff") toast("Impossibile leggere " + t + ": " + e.message, true); } }));
     S.db = db;
+    S.google = { connected: false };
+    if (S.me && S.me.role === "staff") { try { S.google = await store.googleStatus(); } catch (e) { S.google = { connected: false, error: e.message }; } }
     await signUrls();
   }
   /* ------------------------------------------------------------- foto ---- */
@@ -130,7 +132,7 @@
 
   /* ----------------------------------------------------------- router ---- */
   function route() { return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean); }
-  window.addEventListener("hashchange", function () { if (S.modal && route()[0] !== "lead" && route()[0] !== "prospect") closeModal(); render(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", function () { if (!S.me && app.querySelector("form.login-card")) return; /* non ridisegnare il login mentre si scrive */ if (S.modal && route()[0] !== "lead" && route()[0] !== "prospect") closeModal(); render(); window.scrollTo(0, 0); });
 
   function render() {
     if (!S.me) { app.innerHTML = viewLogin(); return; }
@@ -506,7 +508,8 @@
       '<div class="g2">' + field("Tipo", '<select name="kind">' + CRM.EVENT_TYPES.map(function (k) { return opt(k[0], k[1], e.kind); }).join("") + "</select>") + field("Giorno *", input("date", e.date, 'type="date" required')) + field("Dalle", input("time", hm(e.time), 'type="time"')) + field("Alle", input("end_time", hm(e.end_time), 'type="time"')) + "</div>" +
       field("Link (Meet, Zoom…)", input("link", e.link, 'type="url" placeholder="https://"')) +
       field("Collegato a", '<select name="rel">' + opt("", "Nessuno", link) + '<optgroup label="Clienti">' + T("clients").map(function (c) { return opt("c:" + c.id, c.company || c.name, link); }).join("") + '</optgroup><optgroup label="Lead aperti">' + T("leads").filter(function (l) { return isOpen(l) || "l:" + l.id === link; }).map(function (l) { return opt("l:" + l.id, l.name + (l.company ? " · " + l.company : ""), link); }).join("") + "</optgroup></select>") +
-      field("Note", '<textarea name="notes" rows="2">' + esc(e.notes) + "</textarea>") + '<label class="check"><input type="checkbox" name="client_visible"' + (e.client_visible ? " checked" : "") + "> Mostra al cliente nel suo portale (se collegato a un cliente)</label>", isNew ? "Aggiungi" : null, isNew ? null : "delEvent");
+      field("Note", '<textarea name="notes" rows="2">' + esc(e.notes) + "</textarea>") + '<label class="check"><input type="checkbox" name="client_visible"' + (e.client_visible ? " checked" : "") + "> Mostra al cliente nel suo portale (se collegato a un cliente)</label>" + (e.booked_by ? '<p class="dim small">Prenotato dal cliente dal suo portale.</p>' : "") +
+      (S.google.connected ? (e.google_event_id ? '<p class="dim small">È anche su Google Calendar: le modifiche vengono riportate lì.</p>' : '<label class="check"><input type="checkbox" name="gcal"' + (isNew ? " checked" : "") + "> Metti anche su Google Calendar (per le videochiamate senza link crea il link Meet)</label>") : ""), isNew ? "Aggiungi" : null, isNew ? null : "delEvent");
   }
   function exportIcs() {
     var q = function (v) { return String(v || "").replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\r?\n/g, "\\n"); }, cmp = function (d) { return d.replace(/-/g, ""); }, stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
@@ -553,12 +556,29 @@
   /* ----------------------------------------------------- impostazioni ---- */
   function viewSettings() {
     var staff = T("profiles").filter(function (p) { return p.role === "staff"; }), clients = T("profiles").filter(function (p) { return p.role === "client"; });
-    return '<header class="head"><h1>Impostazioni</h1></header>' +
+    var gret = { "google-ok": "Google Calendar collegato.", "google-annullato": "Collegamento a Google annullato.", "google-scaduto": "Richiesta scaduta: riprova a collegare Google Calendar.", "google-errore": "Collegamento a Google non riuscito. Controlla le credenziali su Vercel e l'indirizzo di ritorno autorizzato." }[route()[1]];
+    return '<header class="head"><h1>Impostazioni</h1></header>' + (gret ? '<p class="notice' + (route()[1] === "google-ok" ? "" : " bad") + '">' + gret + "</p>" : "") +
       (store.mode === "demo" ? '<section class="card"><div class="card-head"><h2>Stai usando la demo</h2></div><p>Tutto quello che vedi funziona, ma i dati vivono solo in questo browser: nessun altro li vede e i clienti non possono accedere davvero. Per attivare il CRM serve collegare il database (una ventina di minuti, piano gratuito): i passi sono in <code>crm/README.md</code> nel repository.</p><button class="btn ghost" data-act="resetDemo">Ripristina i dati demo</button></section>' : "") +
       '<section class="card"><div class="card-head"><h2>Team</h2></div><ul class="ulist">' + staff.map(function (p) { return "<li><span><strong>" + esc(p.full_name || "—") + '</strong> <span class="dim">' + esc(p.email) + "</span></span>" + (p.id === S.me.id ? '<span class="badge soft">Tu</span>' : '<button class="link bad" data-act="delUser" data-id="' + p.id + '">Rimuovi</button>') + "</li>"; }).join("") + "</ul>" +
       '<form class="inline" data-form="staffAdd">' + input("full_name", "", 'placeholder="Nome" required aria-label="Nome"') + input("email", "", 'type="email" placeholder="Email" required aria-label="Email"') + '<button class="btn sm">Aggiungi collega</button></form></section>' +
       '<section class="card"><div class="card-head"><h2>Accessi dei clienti</h2></div>' + (clients.length ? '<ul class="ulist">' + clients.map(function (p) { var c = get("clients", p.client_id); return "<li><span><strong>" + esc(p.full_name || "—") + '</strong> <span class="dim">' + esc(p.email) + "</span></span>" + (c ? '<a href="#/clienti/' + c.id + '">' + esc(c.company || c.name) + "</a>" : '<button class="link bad" data-act="delUser" data-id="' + p.id + '">Rimuovi (cliente eliminato)</button>') + "</li>"; }).join("") + "</ul>" : empty("Nessun cliente ha ancora un accesso. Si creano dalla scheda del cliente, con \"Accesso cliente\".")) + "</section>" +
+      bookingCard() + googleCard() +
       '<section class="card"><div class="card-head"><h2>La tua password</h2></div><form class="inline" data-form="myPassword">' + input("password", "", 'type="password" minlength="8" required placeholder="Nuova password (min. 8 caratteri)" autocomplete="new-password" aria-label="Nuova password"') + '<button class="btn ghost sm">Cambia password</button></form></section>';
+  }
+  function bookingCard() {
+    var s = Object.assign({}, CRM.BOOKING_DEFAULTS, T("booking_settings")[0] || {}), names = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+    return '<section class="card"><div class="card-head"><h2>Prenotazioni dei clienti</h2></div><p class="dim">Dal loro pannello i clienti possono fissare una videochiamata o una telefonata negli orari liberi. Gli orari già occupati nel calendario' + (S.google.connected ? " e su Google Calendar" : "") + ' non vengono proposti.</p><form class="form" data-form="bookingSettings">' +
+      '<label class="check"><input type="checkbox" name="enabled"' + (s.enabled ? " checked" : "") + '> Prenotazioni attive</label><fieldset><legend>Giorni</legend><div class="checks">' + names.map(function (n, i) { return '<label><input type="checkbox" name="days" value="' + (i + 1) + '"' + (s.days.indexOf(i + 1) >= 0 ? " checked" : "") + "><span>" + n + "</span></label>"; }).join("") + "</div></fieldset>" +
+      '<div class="g2">' + field("Dalle", input("start_time", hm(s.start_time), 'type="time" required')) + field("Alle", input("end_time", hm(s.end_time), 'type="time" required')) + field("Durata di un incontro", '<select name="slot_minutes">' + [15, 20, 30, 45, 60, 90].map(function (m) { return opt(String(m), m + " minuti", String(s.slot_minutes)); }).join("") + "</select>") + field("Preavviso minimo (ore)", input("notice_hours", s.notice_hours, 'type="number" min="0" max="720" required')) + field("Prenotabile fino a (giorni)", input("horizon_days", s.horizon_days, 'type="number" min="1" max="90" required')) + '</div><div class="actions"><button class="btn ghost sm">Salva disponibilità</button></div></form></section>';
+  }
+  function googleCard() {
+    var g = S.google || {}, body;
+    if (g.demo) body = '<p class="dim">Disponibile dopo aver collegato il database. Una volta attivo, gli incontri prenotati dai clienti finiscono nel tuo Google Calendar con il link Meet già creato, e gli impegni che hai su Google non vengono proposti come orari liberi.</p>';
+    else if (g.error) body = '<p class="bad">' + esc(g.error) + '</p><p class="dim small">Controlla che la funzione <code>/api/crm-calendar</code> sia pubblicata e che le variabili d\'ambiente siano impostate su Vercel.</p>';
+    else if (!g.configured) body = '<p class="dim">Non ancora configurato. Servono due variabili su Vercel (<code>GOOGLE_CLIENT_ID</code> e <code>GOOGLE_CLIENT_SECRET</code>): i passi sono in <code>crm/README.md</code>. Indirizzo di ritorno da autorizzare su Google:</p><pre class="mono small">' + esc(g.redirect_uri || "") + "</pre>";
+    else if (!g.connected) body = '<p class="dim">Collega l\'account Google del team: gli incontri prenotati dai clienti finiranno lì con il link Meet, e gli impegni già presenti non verranno proposti come orari liberi.</p><button class="btn" data-act="gConnect">Collega Google Calendar</button>';
+    else body = '<p><span class="badge ps-risposta">Collegato</span> <span class="dim">' + (g.connected_at ? "dal " + fmtDate(g.connected_at) : "") + '</span></p><p class="dim">Le prenotazioni dei clienti e gli eventi che scegli tu vengono creati su Google Calendar, con link Meet per le videochiamate.</p><button class="link bad" data-act="gDisconnect">Scollega</button>';
+    return '<section class="card"><div class="card-head"><h2>Google Calendar e Meet</h2></div>' + body + "</section>";
   }
   function credsBox(u, pw) {
     var url = location.origin + "/crm", text = "Area riservata Varco\n" + url + "\nEmail: " + u.email + "\nPassword: " + pw;
@@ -580,7 +600,7 @@
     var ms = T("milestones").filter(function (m) { return m.project_id === p.id; }).sort(by("position"));
     var tasks = T("tasks").filter(function (t) { return t.project_id === p.id && t.client_visible; });
     var mine = tasks.filter(function (t) { return t.side === "cliente"; }).sort(function (a, b) { return a.done - b.done || ((a.due_date || "9999") < (b.due_date || "9999") ? -1 : 1); }), todo = mine.filter(function (t) { return !t.done; }).length, ours = tasks.filter(function (t) { return t.side !== "cliente" && !t.done && t.due_date; }).map(function (t) { return { title: t.title, date: t.due_date }; })
-      .concat(T("calendar_events").filter(function (e) { return e.client_id === cid && e.client_visible && e.date >= today(); }).map(function (e) { return { title: e.title, date: e.date, time: hm(e.time), link: e.link }; })).sort(by("date"));
+      .concat(T("calendar_events").filter(function (e) { return e.client_id === cid && e.client_visible && e.date >= today(); }).map(function (e) { return { title: e.title, date: e.date, time: hm(e.time), link: e.link, id: e.id, booked: !!e.booked_by }; })).sort(by("date"));
     var ups = T("updates").filter(function (u) { return u.project_id === p.id && u.client_visible; }).sort(by("created_at")).reverse();
     var reps = T("reports").filter(function (r) { return r.project_id === p.id && r.published; }).sort(by("period"));
     var ph = currentPhase(p.id), pct = progress(p.id);
@@ -590,12 +610,24 @@
       '<div class="hero-stats"><div><span class="label">Avanzamento</span><strong class="mono">' + pct + '%</strong></div><div><span class="label">Fase attuale</span><strong>' + (ph ? esc(ph.title) : "Completato") + "</strong></div>" + (p.due_date ? '<div><span class="label">Consegna prevista</span><strong>' + fmtDate(p.due_date) + "</strong></div>" : "") + '</div><span class="pbar big" role="img" aria-label="Avanzamento ' + pct + '%"><i style="width:' + pct + '%"></i></span></section>';
     html += '<div class="grid2"><section class="card"><div class="card-head"><h2>Le fasi del lavoro</h2></div><ol class="track">' + ms.map(function (m) { return '<li class="ph-' + m.status + '"><span class="node"></span><div><strong>' + esc(m.title) + '</strong><span class="dim">' + (m.status === "fatto" ? "Completata" + (m.done_at ? " il " + fmtDate(m.done_at) : "") : m.status === "in_corso" ? "In corso" + (m.due_date ? " · prevista per il " + fmtDate(m.due_date) : "") : m.due_date ? "Prevista per il " + fmtDate(m.due_date) : "Da iniziare") + "</span>" + thumbs(photosOf("milestone_id", m.id)) + "</div></li>"; }).join("") + "</ol></section><div class=\"stack\">" +
       '<section class="card' + (todo ? " need" : "") + '"><div class="card-head"><h2>Cosa ci serve da te</h2></div>' + (mine.length ? '<ul class="tlist">' + mine.map(function (t) { return taskRow(t, false); }).join("") + '</ul><p class="dim small">' + (todo ? "Spunta una voce quando l\'hai fatta: ci arriva subito." : "Tutto fatto, grazie. Niente in sospeso da parte tua.") + "</p>" : empty("Niente in sospeso da parte tua.")) + "</section>" +
-      '<section class="card"><div class="card-head"><h2>Prossime scadenze</h2></div>' + (ours.length ? '<ul class="dlist">' + ours.slice(0, 6).map(function (t) { return "<li><span>" + esc(t.title) + (/^https?:\/\//.test(t.link || "") ? ' <a target="_blank" rel="noopener" href="' + esc(t.link) + '">Partecipa</a>' : "") + '</span><time class="mono">' + fmtDate(t.date) + " · " + (t.time || rel(t.date)) + "</time></li>"; }).join("") + "</ul>" : empty("Nessuna scadenza in calendario.")) + "</section></div></div>";
+      '<section class="card"><div class="card-head"><h2>Prossime scadenze</h2></div>' + (ours.length ? '<ul class="dlist">' + ours.slice(0, 6).map(function (t) { return "<li><span>" + esc(t.title) + (/^https?:\/\//.test(t.link || "") ? ' <a target="_blank" rel="noopener" href="' + esc(t.link) + '">Partecipa</a>' : "") + (t.booked && !preview ? ' <button class="link" data-act="bookCancel" data-id="' + t.id + '">Annulla</button>' : "") + '</span><time class="mono">' + fmtDate(t.date) + " · " + (t.time || rel(t.date)) + "</time></li>"; }).join("") + "</ul>" : empty("Nessuna scadenza in calendario.")) + "</section>" +
+      '<section class="card bookcard"><div class="card-head"><h2>Parliamone</h2></div><p class="dim">Scegli tu giorno e ora per una videochiamata o una telefonata con noi.</p><button class="btn" data-act="bookOpen"' + (preview ? " disabled" : "") + ">Fissa un incontro</button></section></div></div>";
     if (p.reports_included) html += '<section class="card"><div class="card-head"><h2>Report e statistiche</h2></div>' + (reps.length ? statsBlock(reps) + '<ul class="reports">' + reps.slice().reverse().map(function (r) { return "<li><div><strong>" + fmtMonth(r.period) + (r.title ? " — " + esc(r.title) : "") + "</strong>" + (r.summary ? "<p>" + esc(r.summary) + "</p>" : "") + "</div>" + (/^https?:\/\//.test(r.url) ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(r.url) + '">Apri il report completo</a>' : "") + "</li>"; }).join("") + "</ul>" : empty("Il primo report arriva alla fine del primo mese di lavoro.")) + "</section>";
     html += '<section class="card"><div class="card-head"><h2>Aggiornamenti</h2></div>' + (preview ? "" : '<form class="composer" data-form="clientMsg" data-id="' + p.id + '"><textarea name="body" rows="2" placeholder="Hai una domanda o una richiesta? Scrivila qui." aria-label="Messaggio"></textarea><div class="row">' + filePick("Allega foto", 'data-chg="pickPhotos" aria-label="Allega foto"') + '<button class="btn sm">Invia</button></div></form>') +
       (ups.length ? '<ul class="feed">' + ups.map(function (u) { return updateItem(u, false); }).join("") + "</ul>" : empty("Ancora nessun aggiornamento.")) + "</section>";
     return html;
   }
+  function bookModal() {
+    var b = S.ui.book, kinds = [["meet", "Videochiamata", "Google Meet"], ["chiamata", "Telefonata", "Ti chiamiamo noi"]];
+    if (!b.enabled || !b.days.length) return "<h2>Fissa un incontro</h2>" + empty(b.enabled ? "Nelle prossime settimane non ci sono orari liberi. Scrivici dagli Aggiornamenti e troviamo un momento." : "Le prenotazioni non sono attive in questo momento. Scrivici dagli Aggiornamenti e troviamo un momento.");
+    var day = b.days.find(function (d) { return d.date === b.date; }) || b.days[0];
+    return '<h2>Fissa un incontro</h2><form class="form" data-form="book"><div class="pick kinds">' + kinds.map(function (k) { return '<button type="button" data-act="bookKind" data-v="' + k[0] + '" aria-pressed="' + (b.kind === k[0]) + '"><strong>' + k[1] + '</strong><span class="dim">' + k[2] + "</span></button>"; }).join("") + "</div>" +
+      '<div><span class="flabel">Giorno</span><div class="pick days">' + b.days.map(function (d) { var x = new Date(d.date + "T12:00:00"); return '<button type="button" data-act="bookDay" data-v="' + d.date + '" aria-pressed="' + (d.date === day.date) + '"><span class="dim">' + DOW[(x.getDay() + 6) % 7] + "</span><strong>" + x.getDate() + '</strong><span class="dim">' + fmtDate(d.date).replace(/^\d+\s*/, "") + "</span></button>"; }).join("") + "</div></div>" +
+      '<div><span class="flabel">Orario (' + (b.slot_minutes || 30) + ' minuti)</span><div class="pick times">' + day.times.map(function (t) { return '<button type="button" data-act="bookTime" data-v="' + t + '" aria-pressed="' + (b.time === t) + '">' + t + "</button>"; }).join("") + "</div></div>" +
+      field("Di cosa vuoi parlare? (facoltativo)", '<textarea name="note" rows="2" maxlength="1000">' + esc(b.note || "") + "</textarea>") +
+      '<div class="actions"><button type="button" class="btn ghost" data-act="close">Annulla</button><button class="btn"' + (b.time ? "" : " disabled") + ">" + (b.time ? "Conferma " + fmtDate(day.date) + " alle " + b.time : "Scegli un orario") + "</button></div></form>";
+  }
+  function bookPick(key, v) { var b = S.ui.book, ta = dlg.querySelector("[name=note]"); if (ta) b.note = ta.value; b[key] = v; if (key === "date") b.time = ""; drawModal(); }
   function clientShell() {
     return '<div class="portal"><header class="p-head"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"><div class="row"><button class="link" data-act="myPw">Cambia password</button><button class="link" data-act="logout">Esci</button></div></header>' +
       (store.mode === "demo" ? '<div class="demo-bar">Modalità demo — così vede il portale un cliente.</div>' : "") + '<main class="p-main">' + portal(S.me.client_id, false) + "</main></div>";
@@ -687,13 +719,20 @@
     calNav: function (d) { var c = S.ui.cal; if (d.v === "0") { c.ym = today().slice(0, 7); c.sel = today(); } else { var x = new Date(+c.ym.slice(0, 4), +c.ym.slice(5, 7) - 1 + (+d.v), 1); c.ym = isoOf(x).slice(0, 7); } render(); },
     newEvent: function (d) { openModal(function () { return eventForm(null, d.d); }); },
     editEvent: function (d) { openModal(function () { var e = get("calendar_events", d.id); return e ? eventForm(e) : "<p>Evento non trovato.</p>"; }); },
-    delEvent: function (d) { confirmDo("Eliminare questo evento?", async function () { closeModal(); await del("calendar_events", d.id); }); },
+    delEvent: function (d) { confirmDo("Eliminare questo evento?", async function () { var e = get("calendar_events", d.id); closeModal(); if (e && e.google_event_id) { try { await store.googleDelete(e.google_event_id); } catch (x) { toast("Eliminato dal CRM, ma non da Google Calendar: " + x.message, true); } } await del("calendar_events", d.id); }); },
     ics: exportIcs,
     photo: function (d) { openModal(function () { var a = get("attachments", d.id); if (!a) return "<p>Foto non trovata.</p>"; return '<figure class="lightbox"><img src="' + esc(S.urls[a.path] || "") + '" alt="' + esc(a.name) + '"><figcaption><span class="dim small">' + esc(a.name) + " · " + fmtTs(a.created_at) + "</span>" + (S.me.role === "staff" ? '<button class="link bad" data-act="delPhoto" data-id="' + a.id + '">Elimina foto</button>' : "") + "</figcaption></figure>"; }, "wide"); },
     delPhoto: function (d) { confirmDo("Eliminare questa foto?", async function () { closeModal(); await del("attachments", d.id); }); },
     delUser: function (d) { confirmDo("Rimuovere questo accesso? La persona non potrà più entrare.", async function () { await store.deleteUser(d.id); await loadData(); toast("Accesso rimosso."); }); },
     resetPw: function (d) { var u = get("profiles", d.id), pw = genPassword(); confirmDo("Generare una nuova password per " + u.email + "? Quella attuale smette di funzionare.", async function () { await store.resetPassword(u.id, pw); S.ui.creds = credsBox(u, pw); }); },
     copyCreds: function () { var t = document.getElementById("credsText").textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Copiato."); }, function () { toast("Seleziona il testo e copialo a mano.", true); }); },
+    bookOpen: function () { run(async function () { var r = await store.bookingSlots(); S.ui.book = { enabled: r.enabled, days: r.days || [], slot_minutes: r.slot_minutes, kind: "meet", date: r.days && r.days[0] ? r.days[0].date : "", time: "", note: "" }; openModal(bookModal); }); },
+    bookKind: function (d) { bookPick("kind", d.v); },
+    bookDay: function (d) { bookPick("date", d.v); },
+    bookTime: function (d) { bookPick("time", d.v); },
+    bookCancel: function (d) { confirmDo("Annullare questo appuntamento?", async function () { await store.cancelBooking(d.id); S.db.calendar_events = T("calendar_events").filter(function (e) { return e.id !== d.id; }); toast("Appuntamento annullato."); }); },
+    gConnect: function () { run(async function () { location.href = await store.googleStart(); }); },
+    gDisconnect: function () { confirmDo("Scollegare Google Calendar? Gli eventi già creati restano su Google.", async function () { await store.googleDisconnect(); S.google = await store.googleStatus(); }); },
     myPw: function () { openModal(function () { return simpleForm("Cambia password", "myPassword", "", field("Nuova password (min. 8 caratteri)", input("password", "", 'type="password" minlength="8" required autocomplete="new-password"'))); }); }
   };
   function moveLead(id, to) {
@@ -777,12 +816,30 @@
       }
       closeModal(); toast(ok + " importati" + (skip ? ", " + skip + " saltati (senza nome o già presenti)" : "") + ".");
     },
+    book: async function (v) {
+      var b = S.ui.book; if (!b.time) throw new Error("Scegli un orario.");
+      var r = await store.book({ date: b.date || b.days[0].date, time: b.time, kind: b.kind, note: v.note });
+      T("calendar_events").push(r.event); closeModal();
+      toast("Fatto: " + fmtDate(r.event.date) + " alle " + hm(r.event.time) + "." + (r.google ? " Ti è arrivato l'invito via email." : ""));
+    },
+    bookingSettings: async function (v) {
+      var days = v.days.map(Number), row = { enabled: v.enabled === "on", days: days, start_time: v.start_time, end_time: v.end_time, slot_minutes: +v.slot_minutes, notice_hours: Math.max(0, +v.notice_hours || 0), horizon_days: Math.min(90, Math.max(1, +v.horizon_days || 21)) };
+      if (!days.length) throw new Error("Scegli almeno un giorno.");
+      if (row.start_time >= row.end_time) throw new Error("L'orario di fine deve venire dopo quello di inizio.");
+      var cur = T("booking_settings")[0];
+      if (cur) await upd("booking_settings", cur.id, row); else await ins("booking_settings", row);
+      toast("Disponibilità salvata.");
+    },
     calEvent: async function (v, form) {
       var id = form.dataset.id, row = { title: v.title.trim(), kind: v.kind, date: v.date, time: v.time || null, end_time: v.end_time || null, link: v.link.trim(), notes: v.notes.trim(), client_id: v.rel.indexOf("c:") === 0 ? v.rel.slice(2) : null, lead_id: v.rel.indexOf("l:") === 0 ? v.rel.slice(2) : null };
       row.client_visible = v.client_visible === "on" && !!row.client_id;
-      if (id) await upd("calendar_events", id, row); else await ins("calendar_events", row);
+      var old = id && get("calendar_events", id), saved = id ? await upd("calendar_events", id, row) : await ins("calendar_events", row), gmsg = "";
+      if (S.google.connected && (v.gcal === "on" || (old && old.google_event_id))) {
+        try { var ge = await store.googleSync(saved.id), gi = T("calendar_events").findIndex(function (x) { return x.id === saved.id; }); if (gi >= 0) T("calendar_events")[gi] = ge; gmsg = ge.link && !row.link ? " Link Meet creato." : " Anche su Google Calendar."; }
+        catch (x) { closeModal(); toast("Salvato nel CRM, ma non su Google Calendar: " + x.message, true); return; }
+      }
       if (S.ui.cal) { S.ui.cal.sel = row.date; S.ui.cal.ym = row.date.slice(0, 7); }
-      closeModal(); toast(id ? "Evento aggiornato." : "Evento aggiunto.");
+      closeModal(); toast((id ? "Evento aggiornato." : "Evento aggiunto.") + gmsg);
     },
     staffAdd: async function (v) { var pw = genPassword(), u = await store.createUser({ email: v.email.trim(), password: pw, full_name: v.full_name.trim(), role: "staff" }); await loadData(); S.ui.creds = credsBox(u, pw); openModal(function () { return "<h2>Collega aggiunto</h2>" + S.ui.creds; }); },
     clientAccess: async function (v, form) { var pw = genPassword(), u = await store.createUser({ email: v.email.trim(), password: pw, full_name: v.full_name.trim(), role: "client", client_id: form.dataset.id }); await loadData(); S.ui.creds = credsBox(u, pw); },

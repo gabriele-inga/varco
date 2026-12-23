@@ -60,6 +60,16 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
 Non vede mai: lead, altri clienti, note interne (foto comprese), scadenze interne,
 report in bozza. Può allegare foto solo ai propri messaggi e non può eliminarle.
 
+- **Prenotazioni** — dal suo pannello il cliente sceglie giorno e ora per una
+  videochiamata o una telefonata tra gli orari liberi, e può annullarla. Giorni,
+  fascia oraria, durata e preavviso si decidono in Impostazioni. Il cliente non
+  vede il calendario del team: gli orari liberi li calcola il server.
+- **Google Calendar e Meet** (facoltativo) — senza servizi esterni tipo Calendly.
+  Una volta collegato l'account Google del team: gli incontri prenotati finiscono
+  su Google Calendar con il link Meet e l'invito al cliente, gli impegni già
+  presenti su Google non vengono proposti come liberi, e gli eventi creati a mano
+  nel CRM si possono mandare su Google con un segno di spunta.
+
 ## Modalità demo
 
 Finché `crm/js/config.js` è vuoto il CRM gira in demo: dati di esempio salvati nel
@@ -100,6 +110,27 @@ provarlo; non è condiviso tra persone e non protegge niente.
 Dopo il primo deploy conviene aprire `/crm` con la console del browser aperta: se la
 Content-Security-Policy blocca qualcosa lo dice lì, con il nome dell'origine.
 
+## Collegare Google Calendar (facoltativo, ~10 minuti)
+
+Serve solo un progetto Google Cloud dell'agenzia, gratuito. Fai l'accesso con
+l'account Google sul cui calendario vuoi gli incontri.
+
+1. Su console.cloud.google.com crea un progetto e abilita **Google Calendar API**.
+2. **Schermata di consenso OAuth**: tipo *Esterno* (o *Interno* se usate Google
+   Workspace). Poi porta l'app **"In produzione"**: se resta "In fase di test"
+   Google fa scadere il collegamento dopo 7 giorni. L'app non va fatta
+   verificare: al momento del collegamento Google mostra un avviso, si prosegue
+   da "Avanzate".
+3. **Credenziali → Crea credenziali → ID client OAuth → Applicazione web**. In
+   "URI di reindirizzamento autorizzati" metti l'indirizzo che il CRM mostra in
+   Impostazioni → Google Calendar e Meet, cioè
+   `https://<tuo dominio>/api/crm-calendar`.
+4. Su Vercel aggiungi `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` e ripubblica.
+5. Nel CRM: **Impostazioni → Collega Google Calendar** e dai il consenso.
+
+L'accesso resta salvato nella tabella `crm_secrets`, che nessun utente del CRM
+può leggere dal browser. Per toglierlo: "Scollega" in Impostazioni.
+
 ## File
 
 | File | Cosa fa |
@@ -111,6 +142,7 @@ Content-Security-Policy blocca qualcosa lo dice lì, con il nome dell'origine.
 | `crm/js/app.js` | Interfaccia. |
 | `crm/js/vendor/supabase.js` | Libreria Supabase ospitata in locale (la CSP non ammette CDN). |
 | `api/crm-users.js` | Funzione Vercel: crea, reimposta e rimuove gli accessi. |
+| `api/crm-calendar.js` | Funzione Vercel: orari liberi, prenotazioni dei clienti, Google Calendar e Meet. |
 | `supabase/schema.sql` | Tabelle, funzioni e Row Level Security. Rieseguibile. |
 
 Aggiungere una fase al funnel richiede anche di aggiornare il vincolo `check` sulla
@@ -130,6 +162,13 @@ colonna `leads.stage` in `schema.sql`.
 - **Prospect**: il CRM non invia messaggi e non genera i video: conserva bozze,
   link e stato. Il video va caricato altrove (Drive, Loom, YouTube non in elenco)
   e collegato con un link. Prima di usare l'email a freddo serve un parere legale.
+- **Google Calendar**: il collegamento va dal CRM verso Google. Un evento
+  spostato o cancellato direttamente su Google non si aggiorna nel CRM (resta
+  però considerato occupato o libero in base a Google). Vale il calendario
+  principale di un solo account. Provato con un finto Google in locale, non con
+  quello vero.
+- **Prenotazioni**: il cliente deve avere almeno un progetto per vedere il
+  pulsante. Nessun promemoria automatico: se Google è collegato ci pensa Google.
 - **Calendario**: l'esportazione .ics è una copia del momento, non una
   sincronizzazione: per aggiornare Google Calendar va riesportato e reimportato.
 - **Notifiche**: nessuna email automatica quando il cliente scrive o spunta una

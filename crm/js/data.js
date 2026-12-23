@@ -63,7 +63,8 @@
 
   CRM.EVENT_KINDS = [["nota", "Nota"], ["chiamata", "Chiamata"], ["email", "Email"], ["messaggio", "Messaggio"], ["incontro", "Incontro"]];
   CRM.LOST_REASONS = ["Prezzo", "Tempistiche", "Ha scelto un altro fornitore", "Non risponde più", "Non è il momento", "Non in target", "Altro"];
-  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports", "attachments", "calendar_events", "prospects"];
+  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports", "attachments", "calendar_events", "prospects", "booking_settings"];
+  CRM.BOOKING_DEFAULTS = { enabled: true, days: [1, 2, 3, 4, 5], start_time: "09:30", end_time: "18:00", slot_minutes: 30, notice_hours: 24, horizon_days: 21 };
   /* Outreach: dal nome trovato dall'agente fino alla risposta. L'invio lo fa
      sempre una persona: il CRM prepara, non spedisce. */
   CRM.PROSPECT_STAGES = [["trovato", "Trovato"], ["revisione", "Da rivedere"], ["pronto", "Pronto da inviare"], ["inviato", "Inviato"], ["followup", "Follow-up inviato"], ["risposta", "Ha risposto"], ["scartato", "Scartato"]];
@@ -187,7 +188,8 @@
       message: "Ciao, sono Gabriele di Varco. Ho registrato un video di due minuti sulle vostre campagne…", followup_message: "Ciao, ti lascio un esempio di pagina prova gratuita pensata per Kinesis." });
     prospect({ company: "Agriturismo Le Querce", website: "lequerce.example", sector: "Ospitalità", city: "Asti", services: ["web-design"], channel: "email", status: "trovato", research: "Da approfondire: trovato su una lista di strutture senza prenotazione diretta." });
 
-    function ev(o) { db.calendar_events.push(Object.assign({ id: id("ce"), created_at: ts(-2), kind: "meet", time: null, end_time: null, link: "", notes: "", lead_id: null, client_id: null, client_visible: false }, o)); }
+    function ev(o) { db.calendar_events.push(Object.assign({ id: id("ce"), created_at: ts(-2), kind: "meet", time: null, end_time: null, link: "", notes: "", lead_id: null, client_id: null, client_visible: false, booked_by: null, google_event_id: "" }, o)); }
+    db.booking_settings.push(Object.assign({ id: id("bs"), created_at: ts(-30) }, CRM.BOOKING_DEFAULTS));
     ev({ title: "Call di allineamento — Colombo Interni", date: iso(1), time: "10:00", end_time: "10:30", link: "https://meet.google.com/", client_id: "c-1", client_visible: true });
     ev({ title: "Audit in videochiamata — Bianco Yoga", date: iso(2), time: "15:00", end_time: "15:45", link: "https://meet.google.com/" });
     ev({ title: "Riunione interna del lunedì", kind: "incontro", date: iso(6), time: "09:30" });

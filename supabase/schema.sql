@@ -165,6 +165,33 @@ create table if not exists public.calendar_events (
   client_visible boolean not null default false
 );
 create index if not exists calendar_events_date_idx on public.calendar_events (date);
+-- Prenotazioni fatte dal cliente e collegamento a Google Calendar.
+alter table public.calendar_events add column if not exists booked_by uuid references public.profiles (id) on delete set null;
+alter table public.calendar_events add column if not exists google_event_id text not null default '';
+
+-- Quando i clienti possono prenotare: una sola riga, la modifica il team dalle
+-- Impostazioni. I clienti non la leggono: gli orari liberi li calcola
+-- /api/crm-calendar, cosi' non vedono gli impegni del team.
+create table if not exists public.booking_settings (
+  id           uuid primary key default gen_random_uuid(),
+  created_at   timestamptz not null default now(),
+  enabled      boolean not null default true,
+  days         int[] not null default '{1,2,3,4,5}',      -- 1 = lunedi' … 7 = domenica
+  start_time   time not null default '09:30',
+  end_time     time not null default '18:00',
+  slot_minutes int not null default 30 check (slot_minutes between 10 and 240),
+  notice_hours int not null default 24 check (notice_hours between 0 and 720),
+  horizon_days int not null default 21 check (horizon_days between 1 and 90)
+);
+
+-- Segreti usati solo dalle funzioni server (oggi: l'accesso a Google Calendar).
+-- RLS attiva e nessuna policy: nessun utente del CRM, nemmeno del team, puo'
+-- leggerla dal browser. Ci arriva solo la chiave service_role.
+create table if not exists public.crm_secrets (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
 
 -- Prospect: aziende individuate per l'outreach, prima che diventino lead.
 -- Solo il team li vede. L'invio dei messaggi non parte da qui: il CRM
@@ -278,19 +305,22 @@ alter table public.reports     enable row level security;
 alter table public.attachments enable row level security;
 alter table public.calendar_events enable row level security;
 alter table public.prospects   enable row level security;
+alter table public.booking_settings enable row level security;
+alter table public.crm_secrets enable row level security;
+revoke all on public.crm_secrets from anon, authenticated;
 
 -- Nessun accesso anonimo; agli utenti autenticati i privilegi di tabella,
 -- poi sono le policy a decidere riga per riga.
 revoke all on public.profiles, public.clients, public.leads, public.lead_events, public.projects,
-              public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects from anon;
+              public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects, public.booking_settings from anon;
 grant select, insert, update, delete on public.profiles, public.clients, public.leads, public.lead_events,
-              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects to authenticated;
+              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects, public.booking_settings to authenticated;
 
 -- staff: tutto, su tutte le tabelle
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments', 'calendar_events', 'prospects'] loop
+  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments', 'calendar_events', 'prospects', 'booking_settings'] loop
     execute format('drop policy if exists staff_all on public.%I', t);
     execute format('create policy staff_all on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;

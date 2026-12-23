@@ -103,6 +103,43 @@
       },
       resetPassword: async function (userId, pw) { needStaff(); load().profiles.find(function (p) { return p.id === userId; }).password = pw; save(); },
       deleteUser: async function (userId) { needStaff(); if (userId === me().id) throw new Error("Non puoi rimuovere il tuo stesso accesso."); db.profiles = db.profiles.filter(function (p) { return p.id !== userId; }); save(); },
+      /* Prenotazioni: nella demo gli orari liberi si calcolano qui, sul
+         calendario salvato nel browser. Con il database li calcola il server. */
+      bookingSlots: async function () {
+        var who = me(), d = load(), s = Object.assign({}, CRM.BOOKING_DEFAULTS, d.booking_settings[0] || {});
+        if (!who) throw new Error("Accesso richiesto.");
+        if (!s.enabled) return { enabled: false, days: [] };
+        var mm = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }, pad = function (n) { return (n < 10 ? "0" : "") + n; }, iso = function (x) { return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()); };
+        var first = Date.now() + s.notice_hours * 3600000, days = [], day = new Date(); day.setHours(0, 0, 0, 0);
+        for (var i = 0; i <= s.horizon_days; i++, day.setDate(day.getDate() + 1)) {
+          if (s.days.indexOf(day.getDay() || 7) < 0) continue;
+          var date = iso(day), busy = d.calendar_events.filter(function (e) { return e.date === date && e.time; }).map(function (e) { var a = mm(e.time); return [a, e.end_time ? mm(e.end_time) : a + s.slot_minutes]; }), times = [];
+          for (var m = mm(s.start_time); m + s.slot_minutes <= mm(s.end_time); m += s.slot_minutes) {
+            if (day.getTime() + m * 60000 >= first && !busy.some(function (b) { return b[0] < m + s.slot_minutes && b[1] > m; })) times.push(pad(Math.floor(m / 60)) + ":" + pad(m % 60));
+          }
+          if (times.length) days.push({ date: date, times: times });
+        }
+        return { enabled: true, slot_minutes: s.slot_minutes, days: days };
+      },
+      book: async function (b) {
+        var who = me(), d = load();
+        if (!who || who.role !== "client" || !who.client_id) throw new Error("La prenotazione è riservata ai clienti.");
+        var day = (await this.bookingSlots()).days.find(function (x) { return x.date === b.date; });
+        if (!day || day.times.indexOf(b.time) < 0) throw new Error("Questo orario non è più libero: scegline un altro.");
+        var c = d.clients.find(function (x) { return x.id === who.client_id; }) || {}, s = Object.assign({}, CRM.BOOKING_DEFAULTS, d.booking_settings[0] || {}), end = +b.time.slice(0, 2) * 60 + +b.time.slice(3, 5) + s.slot_minutes;
+        var r = { id: uuid(), created_at: new Date().toISOString(), title: (b.kind === "meet" ? "Videochiamata con " : "Chiamata con ") + (c.company || c.name), kind: b.kind, date: b.date, time: b.time, end_time: (end < 600 ? "0" : "") + Math.floor(end / 60) + ":" + (end % 60 < 10 ? "0" : "") + end % 60, link: "", notes: [String(b.note || "").trim(), "Prenotato dal cliente (" + who.full_name + ")."].filter(Boolean).join("\n"), lead_id: null, client_id: who.client_id, client_visible: true, booked_by: who.id, google_event_id: "" };
+        d.calendar_events.push(r); save(); return { event: Object.assign({}, r), google: false };
+      },
+      cancelBooking: async function (id) {
+        var who = me(), d = load(), e = d.calendar_events.find(function (x) { return x.id === id; });
+        if (!e || !e.booked_by || (who.role !== "staff" && e.client_id !== who.client_id)) throw new Error("Appuntamento non trovato.");
+        d.calendar_events = d.calendar_events.filter(function (x) { return x.id !== id; }); save();
+      },
+      googleStatus: async function () { return { demo: true, configured: false, connected: false }; },
+      googleStart: async function () { throw new Error("Google Calendar si collega dopo aver attivato il database."); },
+      googleDisconnect: async function () {},
+      googleSync: async function () { throw new Error("Google Calendar non è collegato."); },
+      googleDelete: async function () {},
       /* Nella demo la foto e' un data URL salvato nella riga stessa: niente server. */
       photoMax: 900,
       uploadPhoto: async function (projectId, blob) { return await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(blob); }); },
@@ -130,8 +167,23 @@
       if (!r.ok) throw new Error(j.error || "Gestione accessi non disponibile (HTTP " + r.status + "). Controlla le variabili d'ambiente su Vercel.");
       return j;
     }
+    async function cal(body) {
+      var s = (await sb.auth.getSession()).data.session;
+      var r = await fetch("/api/crm-calendar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (s ? s.access_token : "") }, body: JSON.stringify(body) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error(j.error || "Calendario non disponibile (HTTP " + r.status + ").");
+      return j;
+    }
     return {
       mode: "supabase",
+      bookingSlots: function () { return cal({ action: "slots" }); },
+      book: function (b) { return cal(Object.assign({ action: "book" }, b)); },
+      cancelBooking: function (id) { return cal({ action: "cancel", id: id }); },
+      googleStatus: function () { return cal({ action: "google_status" }); },
+      googleStart: async function () { return (await cal({ action: "google_start" })).url; },
+      googleDisconnect: function () { return cal({ action: "google_disconnect" }); },
+      googleSync: async function (id) { return (await cal({ action: "google_sync", id: id })).event; },
+      googleDelete: function (gid) { return cal({ action: "google_delete", google_event_id: gid }); },
       session: async function () {
         var s = ok(await sb.auth.getSession()).session;
         if (!s) return null;

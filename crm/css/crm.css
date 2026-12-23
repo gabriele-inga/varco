@@ -223,6 +223,14 @@ dialog.drawer section > .btn{ margin-top:12px; }
 .cols i{ display:block; width:100%; background:#b9d3e3; border-radius:4px 4px 0 0; } .cols i.last{ background:var(--primary); }
 .cols em{ font:normal 10px/1 var(--mono); color:var(--muted); }
 
+/* prenotazioni */
+.notice{ padding:12px 16px; border-radius:var(--r-sm); background:var(--ok-bg); color:var(--ok); margin-bottom:16px; } .notice.bad{ background:var(--warn-bg); color:var(--warn); }
+.pick{ display:flex; flex-wrap:wrap; gap:8px; } .pick button{ border:1px solid var(--line-strong); background:var(--bg); border-radius:var(--r-sm); padding:9px 14px; cursor:pointer; font:inherit; color:var(--ink); min-height:44px; }
+.pick button:hover{ border-color:var(--primary); } .pick button[aria-pressed=true]{ background:var(--primary); border-color:var(--primary); color:#fff; } .pick button[aria-pressed=true] .dim{ color:#fff; opacity:.8; }
+.pick.kinds button{ flex:1 1 180px; display:grid; gap:2px; text-align:left; } .pick.days{ flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px; } .pick.days button{ flex:none; display:grid; justify-items:center; min-width:64px; padding:8px 10px; font-size:12px; } .pick.days strong{ font-size:19px; }
+.pick.times button{ font-family:var(--mono); font-size:14px; } .flabel{ display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+.bookcard .btn{ margin-top:12px; } .dlist li .link{ margin-left:8px; font-size:13px; }
+
 /* prospect */
 button.kpi{ text-align:left; cursor:pointer; font:inherit; } button.kpi:hover{ border-color:var(--primary); }
 .badge[class*=ps-]{ background:var(--bg-alt); color:var(--ink); border:1px solid var(--line-strong); }

@@ -109,7 +109,7 @@ function buildHtml(shots) {
   });
   if (B.plan.length) add(read(B.plan.join(" "), 6500), "plan", up(200, "Cosa faremmo", "p", "eyebrow") + "<ol>" + B.plan.map((p, i) => up(700 + i * 1100, `<b>${i + 1}</b><span>${esc(p)}</span>`, "li")).join("") + "</ol>");
   if (B.offer) add(read(B.offer, 6000), "offer", up(200, "La proposta", "p", "eyebrow") + up(600, esc(B.offer), "p", "big"));
-  add(5200, "outro", `<img class="up logo" style="--at:200ms" src="${u(path.join(ROOT, "assets/logo/logo.svg"))}" alt="Varco">` + up(700, "Parliamone", "h2") + up(1200, esc(B.sender) + " · " + esc(B.phone), "p", "phone") + up(1700, "varcosystem.com", "p", "eyebrow"));
+  add(5200, "outro", `<img class="up logo" style="--at:200ms" src="${u(path.join(ROOT, "assets/logo/logo.svg"))}" alt="Varco">` + up(700, "Parliamone", "h2") + up(1200, esc(B.sender) + " · " + esc(B.phone), "p", "phone") + up(1700, "varcoagency.it", "p", "eyebrow"));
 
   const total = t;
   const body = scenes.map((sc, i) => `<section class="scene ${sc.cls}${i === scenes.length - 1 ? " last" : ""}" style="--s:${sc.s}ms;--d:${sc.d}ms">${sc.html}</section>`).join("\n");
