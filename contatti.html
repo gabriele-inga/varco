@@ -35,6 +35,9 @@ function ready(){var f=d.fonts&&d.fonts.ready?d.fonts.ready:null;var go=function
 
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "Organization", "name": "Varco", "url": "https://varcoagency.it", "logo": "https://varcoagency.it/assets/logo/logo.svg", "description": "Agenzia italiana di trasformazione digitale: web design, marketing, automazioni AI e ottimizzazione per PMI.", "telephone": "+393888648509", "email": "mrigserviziweb@gmail.com", "sameAs": ["https://www.instagram.com/varcoagency/", "https://www.facebook.com/profile.php?id=61586528656504"], "areaServed": {"@type": "Country", "name": "IT"}, "founder": {"@type": "Person", "name": "Gabriele Ingaramo"}}]</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://varcoagency.it/"}, {"@type": "ListItem", "position": 2, "name": "Contatti", "item": "https://varcoagency.it/contatti"}]}</script>
+<!-- Senza JavaScript nessuno aggiunge .in ai blocchi .reveal, che resterebbero
+     a opacity:0: il modulo ci sarebbe ma non si vedrebbe. -->
+<noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
 </head>
 <body>
 <a class="skip-link" href="#main">Vai al contenuto</a>
@@ -83,23 +86,26 @@ function ready(){var f=d.fonts&&d.fonts.ready?d.fonts.ready:null;var go=function
            titolo visibile del modulo e' gia' l'h1 poche righe sopra, e
            ripeterlo a schermo sarebbe rumore. -->
       <h2 class="sr-only">Modulo di contatto</h2>
-      <form id="contact-form" action="https://formspree.io/f/mwlkelzr" method="post" accept-charset="UTF-8" novalidate>
+      <!-- Niente novalidate qui: lo imposta js/main.js, che ha la sua
+           validazione per campo. Senza JavaScript restano attivi i controlli
+           nativi del browser, e api/contatto risponde con una pagina HTML. -->
+      <form id="contact-form" action="/api/contatto" method="post" accept-charset="UTF-8">
         <div class="form-grid">
           <div class="field">
             <label for="nome">Nome e cognome *</label>
-            <input type="text" id="nome" name="nome" required autocomplete="name">
+            <input type="text" id="nome" name="nome" required maxlength="120" autocomplete="name">
           </div>
           <div class="field">
             <label for="azienda">Azienda</label>
-            <input type="text" id="azienda" name="azienda" autocomplete="organization">
+            <input type="text" id="azienda" name="azienda" maxlength="120" autocomplete="organization">
           </div>
           <div class="field">
             <label for="email">Email *</label>
-            <input type="email" id="email" name="email" required autocomplete="email">
+            <input type="email" id="email" name="email" required maxlength="160" autocomplete="email">
           </div>
           <div class="field">
             <label for="telefono">Telefono</label>
-            <input type="tel" id="telefono" name="telefono" autocomplete="tel">
+            <input type="tel" id="telefono" name="telefono" maxlength="40" autocomplete="tel">
           </div>
           <div class="field">
             <label for="servizio">Servizio di interesse</label>
@@ -137,7 +143,7 @@ function ready(){var f=d.fonts&&d.fonts.ready?d.fonts.ready:null;var go=function
           </div>
           <div class="field full">
             <label for="messaggio">Messaggio *</label>
-            <textarea id="messaggio" name="messaggio" required placeholder="Raccontaci in poche righe cosa vorresti risolvere."></textarea>
+            <textarea id="messaggio" name="messaggio" required maxlength="3000" placeholder="Raccontaci in poche righe cosa vorresti risolvere."></textarea>
           </div>
         </div>
         <div class="field full field-consent">

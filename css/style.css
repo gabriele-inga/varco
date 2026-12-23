@@ -1452,7 +1452,7 @@ blockquote.pull cite{ display:block; font-family: var(--font-mono); font-style:n
    grilletto e' una PILLOLA come gli altri campi (si preme), il pannello e' un
    LEDGER squadrato con filetti (si legge) — la stessa costruzione della
    griglia casi studio e di "Altri servizi". La <select> nativa resta nel DOM,
-   nascosta ma non display:none: e' lei a essere inviata a Formspree, quindi
+   nascosta ma non display:none: e' lei a essere inviata ad api/contatto, quindi
    senza JS il form continua a funzionare. */
 .select-native{
   position:absolute; width:1px; height:1px; padding:0; margin:-1px;

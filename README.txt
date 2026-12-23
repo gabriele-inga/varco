@@ -1,11 +1,13 @@
 Varco — SITO WEB — README
 ==========================
 
-Aggiornato: 2026-09-17.
+Aggiornato: 2026-12-23.
 
-Sito statico in HTML/CSS/JS senza framework. L'unica parte dinamica e' il
-proxy del chatbot: api/chat.js come funzione serverless su Vercel, oppure
-hosting-php/chat.php su un hosting Apache con PHP.
+Sito statico in HTML/CSS/JS senza framework. Le parti dinamiche sono due:
+il proxy del chatbot (api/chat.js come funzione serverless su Vercel, oppure
+hosting-php/chat.php su un hosting Apache con PHP) e il modulo di contatto
+(api/contatto.js, solo Vercel, che recapita le richieste a un bot Telegram:
+vedi "MODULO DI CONTATTO E BOT TELEGRAM").
 
 Non c'e' un bundler, ma dal 2026-09-17 c'e' UN passo di build, uno solo:
 le pagine caricano css/style.min.css, che si genera da css/style.css con
@@ -173,11 +175,82 @@ quel controllo l'endpoint sarebbe un proxy AI gratuito e anonimo per
 chiunque, a spese del budget API.
 
 
+MODULO DI CONTATTO E BOT TELEGRAM
+----------------------------------
+Dal 2026-12-23 il modulo di contatti.html non passa piu' da Formspree. Viene
+inviato a /api/contatto (api/contatto.js, funzione Vercel), che controlla i
+campi e li recapita a un bot Telegram con sendMessage. I dati passano quindi
+da due soggetti soli: Vercel (il server che riceve il modulo) e Telegram (che
+lo recapita e lo conserva nella chat).
+
+La funzione legge due variabili d'ambiente. Finche' mancano, il modulo
+risponde "non disponibile" e rimanda a WhatsApp: non si perde niente in
+silenzio, ma non arriva niente.
+
+    TELEGRAM_BOT_TOKEN   il token del bot
+    TELEGRAM_CHAT_ID     la chat che riceve le richieste
+
+NESSUNA delle due va scritta in un file del repository. Chi ha il token puo'
+scrivere a nome del bot e leggere cio' che il bot riceve.
+
+Cosa fare, una volta sola:
+
+  1. CREARE IL BOT. Su Telegram apri la chat con @BotFather (quello con la
+     spunta blu), scrivi /newbot, scegli un nome e uno username che finisca
+     per "bot". BotFather risponde con il token, una stringa del tipo
+     123456789:AA... Copialo e non incollarlo in chat, email o file.
+
+  2. FARSI SCRIVERE DAL BOT. Un bot non puo' scrivere per primo a una
+     persona. Apri la chat con il tuo bot e premi "Avvia" (/start). Se vuoi
+     ricevere le richieste in un gruppo, aggiungi il bot al gruppo e scrivi
+     un messaggio qualsiasi nel gruppo.
+
+  3. RICAVARE IL CHAT ID. Dopo il passo 2, apri nel browser:
+         https://api.telegram.org/bot<IL_TOKEN>/getUpdates
+     Nella risposta cerca "chat":{"id": ... }: quel numero e' il chat ID.
+     Per una chat privata e' un numero positivo; per un gruppo e' negativo
+     (spesso inizia con -100) e il segno meno fa parte del valore.
+     Se la risposta e' {"ok":true,"result":[]}, scrivi di nuovo al bot e
+     ricarica la pagina.
+
+  4. INSERIRE LE VARIABILI SU VERCEL. Progetto -> Settings -> Environment
+     Variables: aggiungi TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID, almeno per
+     l'ambiente Production (segnale come "Sensitive").
+
+  5. RIFARE IL DEPLOY. Le variabili valgono solo per i deploy successivi:
+     Deployments -> ultimo deploy -> Redeploy, oppure un nuovo push.
+
+  6. PROVARE. Compila il modulo sul sito vero e controlla che il messaggio
+     arrivi su Telegram. Se il sito risponde con un errore, il motivo e' nei
+     log della funzione su Vercel (righe che iniziano con [varco-contatto]):
+     "chat not found" vuol dire chat ID sbagliato o passo 2 saltato,
+     "Unauthorized" vuol dire token sbagliato.
+
+Protezioni attive: accetta solo invii dalla stessa origine del sito, campo
+trappola invisibile (_gotcha) per i bot, limiti di lunghezza per campo,
+massimo 5 invii l'ora per indirizzo IP (VARCO_FORM_RATE_LIMIT_MAX per
+cambiarlo). Il testo va a Telegram senza formattazione, quindi nessun
+carattere scritto dal visitatore puo' rompere il messaggio.
+
+Senza JavaScript il modulo funziona lo stesso: il browser lo invia in modo
+nativo e la funzione risponde con una pagina di conferma o di errore.
+
+SU APACHE IL MODULO NON FUNZIONA. api/contatto.js e' una funzione Vercel:
+su un hosting Apache/PHP quell'indirizzo non esiste e l'invio fallisce (il
+visitatore vede l'errore e il rimando a WhatsApp). hosting-php/ contiene
+solo il proxy del chatbot. Se il sito traslocasse su Apache, va scritto un
+hosting-php/contatto.php equivalente prima di pubblicare.
+
+Se cambi le voci delle due select in contatti.html, aggiorna anche gli
+elenchi SERVIZI e BUDGET in api/contatto.js: un valore che la funzione non
+conosce viene rifiutato.
+
+
 CONTENUTO DEL PACCHETTO
 ------------------------
 index.html                Home
 chi-siamo.html            Chi siamo
-contatti.html             Contatti (modulo Formspree, invio reale)
+contatti.html             Contatti (modulo inviato ad api/contatto -> Telegram)
 404.html                  Pagina non trovata (servita da ErrorDocument)
 servizi/                  11 pagine servizio
                           - 4 con il palco video: email-marketing,
@@ -196,7 +269,8 @@ legal/                    Privacy, Cookie, Termini
 css/style.css             Foglio di stile unico
 js/main.js                Menu, FAQ, reveal, palco video, invio modulo
 js/chat.js                Widget assistente
-api/                      Proxy PHP del chatbot (richiede PHP con cURL)
+api/                      Funzioni Vercel: chat.js (proxy del chatbot) e
+                          contatto.js (modulo di contatto -> bot Telegram)
 tools/                    check.mjs e go-live.mjs (non vanno caricati online)
 .htaccess                 404, intestazioni di sicurezza, cache, blocco dei
                           file che non devono essere serviti
@@ -222,9 +296,10 @@ MESSA ONLINE
 5. Mettere la chiave API (sezione DOVE VIVE LA CHIAVE qui sopra) e provare
    il chatbot dal sito vero.
 
-6. Verificare che il modulo contatti arrivi davvero: la destinazione va
-   confermata dalla dashboard Formspree (endpoint nell'attributo action di
-   contatti.html). Fare un invio di prova reale.
+6. Verificare che il modulo contatti arrivi davvero su Telegram: servono
+   TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID su Vercel (sezione MODULO DI
+   CONTATTO E BOT TELEGRAM qui sopra). Fare un invio di prova reale.
+   Su Apache il modulo non funziona: vedi la stessa sezione.
 
 7. Attivare HTTPS, poi togliere il commento alle due sezioni in fondo al
    .htaccess (redirect a https e HSTS). NON attivare HSTS prima che il

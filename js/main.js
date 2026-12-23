@@ -136,7 +136,8 @@
     });
   }
 
-  /* Form contatti — invio reale a Formspree.
+  /* Form contatti — invio reale ad api/contatto (funzione Vercel che lo
+     recapita a un bot Telegram).
      Prima: nessuna chiamata di rete, messaggio di "successo" verde che citava
      il README al visitatore, e form.reset() immediato. Ogni richiesta veniva
      persa. Ora: validazione per campo con aria-invalid + messaggio inline,
@@ -147,6 +148,10 @@
     var status = form.querySelector(".form-status");
     var submitBtn = form.querySelector("button[type='submit']");
     var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    /* L'HTML non porta novalidate: senza JS valgono i controlli nativi del
+       browser. Con JS li sostituisce la validazione per campo qui sotto. */
+    form.noValidate = true;
 
     var setStatus = function (text, kind) {
       if (!status) return;
@@ -246,15 +251,22 @@
 
       fetch(endpoint, {
         method: "POST",
-        body: new FormData(form),
+        /* URLSearchParams e non FormData: cosi' parte come
+           application/x-www-form-urlencoded, lo stesso formato dell'invio
+           nativo senza JS, che la funzione Vercel sa leggere. */
+        body: new URLSearchParams(new FormData(form)),
         headers: { Accept: "application/json" }
       })
         .then(function (res) {
           if (res.ok) return res;
           return res.json().then(
             function (data) {
-              var detail = data && data.errors && data.errors.length ? data.errors[0].message : null;
-              throw new Error(detail || "HTTP " + res.status);
+              var detail = data && typeof data.error === "string" ? data.error : null;
+              var failure = new Error(detail || "HTTP " + res.status);
+              /* Le frasi di api/contatto sono gia' scritte per il visitatore:
+                 si mostrano cosi' come sono, non fra parentesi. */
+              failure.fromServer = !!detail;
+              throw failure;
             },
             function () { throw new Error("HTTP " + res.status); }
           );
@@ -268,8 +280,10 @@
           /* Il messaggio non viene mai cancellato su errore: l'utente deve
              poter ritentare senza riscrivere tutto. */
           setStatus(
-            "Invio non riuscito (" + (err && err.message ? err.message : "errore di rete") +
-              "). Il tuo messaggio e' ancora qui: riprova, oppure scrivici su WhatsApp al +39 388 864 8509.",
+            err && err.fromServer
+              ? "Invio non riuscito. " + err.message + " Il tuo messaggio e' ancora qui."
+              : "Invio non riuscito (" + (err && err.message ? err.message : "errore di rete") +
+                "). Il tuo messaggio e' ancora qui: riprova, oppure scrivici su WhatsApp al +39 388 864 8509.",
             "err"
           );
         })
