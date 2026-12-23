@@ -241,6 +241,18 @@ visitatore vede l'errore e il rimando a WhatsApp). hosting-php/ contiene
 solo il proxy del chatbot. Se il sito traslocasse su Apache, va scritto un
 hosting-php/contatto.php equivalente prima di pubblicare.
 
+LEAD NEL CRM. Se su Vercel ci sono anche SUPABASE_URL e
+SUPABASE_SERVICE_ROLE_KEY (le stesse del CRM, vedi crm/README.md), ogni
+richiesta diventa un lead in fase "Nuovo", fonte "Sito", con il messaggio
+nelle note e "Rispondere alla richiesta dal sito" come prossimo passo per il
+giorno stesso. Il messaggio su Telegram chiude con "CRM: lead creato",
+oppure "CRM: lead NON creato" se il CRM non ha risposto: in quel caso il
+lead va inserito a mano. Senza le due variabili il CRM viene semplicemente
+saltato. Finche' il database non conosce la fonte "Sito" (schema.sql non
+aggiornato o non rieseguito) il lead entra come Organico · Sito.
+Non c'e' controllo dei doppioni: due invii della stessa persona sono due
+lead.
+
 Se cambi le voci delle due select in contatti.html, aggiorna anche gli
 elenchi SERVIZI e BUDGET in api/contatto.js: un valore che la funzione non
 conosce viene rifiutato.
