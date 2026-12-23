@@ -69,7 +69,8 @@ legend{ margin-bottom:8px; padding:0; }
 .inline > input:not([type=checkbox]){ flex:1 1 180px; width:auto; } .inline > input[type=date]{ flex:0 0 150px; } .inline > select{ flex:0 0 auto; width:auto; }
 .composer{ display:flex; flex-direction:column; gap:8px; align-items:flex-end; margin-bottom:14px; }
 .composer select{ width:auto; align-self:flex-start; }
-.composer .row{ width:100%; justify-content:space-between; }
+.composer .row{ width:100%; justify-content:space-between; flex-wrap:wrap; }
+.composer .row .filebtn{ margin-right:auto; }
 .seg{ display:inline-flex; background:var(--bg-alt); border:1px solid var(--line); border-radius:999px; padding:3px; flex:none; }
 .seg button,.seg label span{ display:block; border:0; background:none; padding:6px 14px; border-radius:999px; cursor:pointer; font-size:14px; color:var(--dim); }
 .seg button[aria-pressed=true],.seg input:checked + span{ background:#fff; color:var(--ink); font-weight:500; box-shadow:var(--shadow); }
@@ -222,6 +223,20 @@ dialog.drawer section > .btn{ margin-top:12px; }
 .cols i{ display:block; width:100%; background:#b9d3e3; border-radius:4px 4px 0 0; } .cols i.last{ background:var(--primary); }
 .cols em{ font:normal 10px/1 var(--mono); color:var(--muted); }
 
+/* foto */
+.thumbs{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; flex-basis:100%; }
+.thumb{ width:76px; height:76px; padding:0; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden; cursor:zoom-in; background:var(--bg-alt); }
+.thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+.thumb:hover{ border-color:var(--primary); }
+.filebtn{ position:relative; display:inline-flex; cursor:pointer; flex:none; }
+.filebtn input{ position:absolute; inset:0; width:100%; height:100%; min-height:0 !important; padding:0 !important; opacity:0; cursor:pointer; }
+.filebtn span{ display:inline-flex; align-items:center; min-height:34px; padding:5px 12px; border:1px dashed var(--line-strong); border-radius:999px; font-size:13.5px; color:var(--primary); background:#fff; white-space:nowrap; }
+.filebtn:hover span{ border-color:var(--primary); }
+.filebtn input:focus-visible + span{ outline:2px solid var(--primary); outline-offset:2px; }
+dialog.wide{ width:min(980px,calc(100vw - 24px)); }
+.lightbox img{ display:block; max-width:100%; max-height:calc(100vh - 170px); margin:8px auto 0; border-radius:var(--r-sm); }
+.lightbox figcaption{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap; }
+
 /* portale cliente */
 .portal{ min-height:100vh; }
 .p-head{ background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
@@ -239,7 +254,7 @@ dialog.drawer section > .btn{ margin-top:12px; }
 .track .node{ width:18px; height:18px; border-radius:50%; border:2px solid var(--line-strong); background:#fff; flex:none; margin-top:2px; position:relative; }
 .track .ph-fatto .node{ background:var(--primary); border-color:var(--primary); }
 .track .ph-in_corso .node{ border-color:var(--primary); box-shadow:0 0 0 4px var(--primary-light); }
-.track div{ display:flex; flex-direction:column; } .track .dim{ font-size:13px; } .track .ph-da_fare strong{ font-weight:400; color:var(--dim); }
+.track li > div{ display:flex; flex-direction:column; min-width:0; } .track .dim{ font-size:13px; } .track .ph-da_fare strong{ font-weight:400; color:var(--dim); }
 .card.need{ border-color:var(--primary); }
 .reports li{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:14px 0; border-top:1px solid var(--line); flex-wrap:wrap; } .reports p{ color:var(--dim); margin-top:3px; max-width:65ch; }
 
@@ -258,7 +273,7 @@ dialog.drawer section > .btn{ margin-top:12px; }
   .board{ grid-auto-columns:78vw; }
   dialog{ padding:22px 18px; } dialog.drawer{ border-radius:0; }
   .hbars.wide li{ grid-template-columns:110px minmax(0,1fr) 64px; }
-  .arow{ flex-wrap:wrap; } .arow time{ width:100%; padding-left:30px; }
+  .arow,.trow{ flex-wrap:wrap; } .arow time,.trow time{ width:100%; padding-left:30px; }
   .p-main{ padding:22px 14px 56px; } .hello{ font-size:1.6rem; }
 }
 @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }

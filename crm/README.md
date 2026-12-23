@@ -22,6 +22,9 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
 - **Clienti** — filtrabili per servizio. Per ogni progetto: fasi con stato e data,
   scadenze (a carico nostro o attese dal cliente, visibili o interne),
   aggiornamenti (pubblici o note interne), report mensili con i numeri.
+- **Foto** — si caricano su una fase ("+ Foto": stato del lavoro, bozze, prima e
+  dopo) e nei messaggi ("Allega foto"). Vengono ridotte nel browser prima
+  dell'invio (lato lungo 1600 px, JPEG) e perdono i dati EXIF, posizione compresa.
 - **Scadenze** — un elenco unico di follow-up, fasi, consegne e cose attese dai
   clienti, con quelle in ritardo in cima.
 - **Statistiche** — funnel, conversione e valore vinto per fonte e per canale,
@@ -33,11 +36,13 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
 
 - A che punto siamo: percentuale, fase attuale, consegna prevista, tutte le fasi.
 - "Cosa ci serve da te": le scadenze a suo carico, che può spuntare da solo.
-- Aggiornamenti del team e una casella per scrivere domande.
+- Aggiornamenti del team e una casella per scrivere domande, anche con foto.
+- Le foto caricate dal team sulle fasi, da aprire a schermo intero.
 - Report e statistiche (solo se il servizio li include): numeri del mese,
   variazione sul mese prima e andamento degli ultimi sei mesi.
 
-Non vede mai: lead, altri clienti, note interne, scadenze interne, report in bozza.
+Non vede mai: lead, altri clienti, note interne (foto comprese), scadenze interne,
+report in bozza. Può allegare foto solo ai propri messaggi e non può eliminarle.
 
 ## Modalità demo
 
@@ -50,6 +55,8 @@ provarlo; non è condiviso tra persone e non protegge niente.
 1. **Crea il progetto** su [supabase.com](https://supabase.com) (piano gratuito,
    regione EU — es. Francoforte — per tenere i dati nell'Unione Europea).
 2. **Crea le tabelle**: SQL Editor → incolla tutto `supabase/schema.sql` → Run.
+   Lo stesso file crea anche il bucket privato `crm-files` per le foto: se il
+   progetto esisteva già da prima delle foto, basta rieseguirlo.
 3. **Spegni le registrazioni libere**: Authentication → Sign In / Providers →
    disattiva "Allow new users to sign up". Gli accessi li crea solo il team.
 4. **Crea il primo utente del team**: Authentication → Users → Add user (email,
@@ -97,6 +104,10 @@ colonna `leads.stage` in `schema.sql`.
 
 - **Password dimenticata**: non c'è il recupero via email. La reimposta il team
   (Accesso cliente → Nuova password) e la comunica al cliente.
+- **Foto**: solo immagini (JPG, PNG, WebP), massimo 8 per volta; niente PDF o
+  altri documenti. Le foto HEIC dell'iPhone vanno bene se il browser le sa leggere
+  (Safari sì, Chrome no). Nella demo stanno nel browser e lo spazio è poco.
+  Il piano gratuito di Supabase include 1 GB di file: circa 3.000 foto.
 - **Report**: si collegano con un link (PDF su Drive, Looker Studio…) e si inseriscono
   i numeri a mano. Non c'è caricamento di file né importazione automatica da Meta o
   Google.

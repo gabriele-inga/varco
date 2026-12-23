@@ -23,9 +23,10 @@
       if (db) return db;
       try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
       if (!db || !db.leads) { db = CRM.seed(); save(); }
+      CRM.TABLES.forEach(function (t) { if (!db[t]) db[t] = []; });
       return db;
     }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* memoria piena o navigazione privata: la demo resta in RAM */ } }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; /* memoria piena o navigazione privata: la demo resta in RAM */ } }
     function me() {
       var id = null; try { id = localStorage.getItem(SKEY); } catch (e) {}
       return load().profiles.find(function (p) { return p.id === id; }) || null;
@@ -44,6 +45,7 @@
         case "milestones": return mine(row.project_id);
         case "tasks": case "updates": return row.client_visible && mine(row.project_id);
         case "reports": return row.published && mine(row.project_id);
+        case "attachments": return mine(row.project_id) && (!row.update_id || load().updates.some(function (u) { return u.id === row.update_id && u.client_visible; }));
         default: return false;
       }
     }
@@ -65,9 +67,11 @@
       },
       insert: async function (table, row) {
         var who = me();
-        if (who.role !== "staff" && table !== "updates") throw new Error("Operazione non consentita.");
+        if (who.role !== "staff" && table !== "updates" && table !== "attachments") throw new Error("Operazione non consentita.");
         var r = Object.assign({ id: uuid(), created_at: new Date().toISOString() }, row);
-        load()[table].push(r); save(); return Object.assign({}, r);
+        load()[table].push(r);
+        if (!save() && table === "attachments") { load()[table].pop(); throw new Error("Spazio della demo esaurito: nella demo le foto stanno nel browser. Con il database collegato il limite non c'è."); }
+        return Object.assign({}, r);
       },
       update: async function (table, id, patch) {
         needStaff();
@@ -77,7 +81,7 @@
       },
       remove: async function (table, id) {
         needStaff();
-        var d = load(), kids = { leads: [["lead_events", "lead_id"]], clients: [["projects", "client_id"]], projects: [["milestones", "project_id"], ["tasks", "project_id"], ["updates", "project_id"], ["reports", "project_id"]] };
+        var d = load(), kids = { leads: [["lead_events", "lead_id"]], clients: [["projects", "client_id"]], projects: [["milestones", "project_id"], ["tasks", "project_id"], ["updates", "project_id"], ["reports", "project_id"], ["attachments", "project_id"]], milestones: [["attachments", "milestone_id"]], updates: [["attachments", "update_id"]] };
         (function drop(t, rid) {
           (kids[t] || []).forEach(function (k) { d[k[0]].filter(function (x) { return x[k[1]] === rid; }).forEach(function (x) { drop(k[0], x.id); }); });
           d[t] = d[t].filter(function (x) { return x.id !== rid; });
@@ -98,13 +102,18 @@
       },
       resetPassword: async function (userId, pw) { needStaff(); load().profiles.find(function (p) { return p.id === userId; }).password = pw; save(); },
       deleteUser: async function (userId) { needStaff(); if (userId === me().id) throw new Error("Non puoi rimuovere il tuo stesso accesso."); db.profiles = db.profiles.filter(function (p) { return p.id !== userId; }); save(); },
+      /* Nella demo la foto e' un data URL salvato nella riga stessa: niente server. */
+      photoMax: 900,
+      uploadPhoto: async function (projectId, blob) { return await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(blob); }); },
+      photoUrls: async function (paths) { var m = {}; paths.forEach(function (p) { m[p] = p; }); return m; },
+      removePhotos: async function () {},
       resetDemo: function () { localStorage.removeItem(KEY); localStorage.removeItem(SKEY); db = null; }
     };
   }
 
   /* --------------------------------------------------------- supabase ---- */
   function supabaseStore() {
-    var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey), BUCKET = "crm-files";
     function ok(res) {
       if (res.error) {
         var m = res.error.message || "Errore del server.";
@@ -138,7 +147,13 @@
       completeClientTask: async function (id, done) { return ok(await sb.rpc("complete_client_task", { task_id: id, is_done: done })); },
       createUser: async function (u) { return (await admin(Object.assign({ action: "create" }, u))).profile; },
       resetPassword: async function (userId, pw) { await admin({ action: "reset", user_id: userId, password: pw }); },
-      deleteUser: async function (userId) { await admin({ action: "delete", user_id: userId }); }
+      deleteUser: async function (userId) { await admin({ action: "delete", user_id: userId }); },
+      /* Foto: bucket privato, una cartella per progetto. Si vedono solo con
+         un link firmato, che Supabase rilascia a chi puo' leggere il file. */
+      photoMax: 1600,
+      uploadPhoto: async function (projectId, blob) { var path = projectId + "/" + uuid() + ".jpg"; ok(await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" })); return path; },
+      photoUrls: async function (paths) { var m = {}; if (!paths.length) return m; ok(await sb.storage.from(BUCKET).createSignedUrls(paths, 86400)).forEach(function (x) { if (x.signedUrl) m[x.path] = x.signedUrl; }); return m; },
+      removePhotos: async function (paths) { if (paths.length) ok(await sb.storage.from(BUCKET).remove(paths)); }
     };
   }
 

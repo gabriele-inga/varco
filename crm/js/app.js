@@ -6,7 +6,7 @@
   "use strict";
   var CRM = window.CRM, store = CRM.store;
   var app = document.getElementById("app");
-  var S = { me: null, db: null, modal: null,
+  var S = { me: null, db: null, modal: null, urls: {},
     ui: { leadView: "kanban", q: "", fSource: "", fService: "", cService: "", proj: {}, tab: {}, agenda: "tutto" } };
 
   /* ------------------------------------------------------------ helper ---- */
@@ -42,12 +42,56 @@
   /* -------------------------------------------------------- mutazioni ---- */
   async function ins(t, row) { var r = await store.insert(t, row); T(t).push(r); return r; }
   async function upd(t, id, patch) { var r = await store.update(t, id, patch); var i = T(t).findIndex(function (x) { return x.id === id; }); if (i >= 0) T(t)[i] = r; return r; }
-  async function del(t, id) { await store.remove(t, id); await loadData(); }
+  async function del(t, id) {
+    /* Le righe figlie le cancella il database a cascata; i file delle foto no. */
+    var at = T("attachments"), paths = (t === "attachments" ? at.filter(function (a) { return a.id === id; }) : t === "milestones" ? at.filter(function (a) { return a.milestone_id === id; }) : t === "updates" ? at.filter(function (a) { return a.update_id === id; }) : t === "projects" ? at.filter(function (a) { return a.project_id === id; }) : t === "clients" ? at.filter(function (a) { var p = get("projects", a.project_id); return p && p.client_id === id; }) : []).map(function (a) { return a.path; });
+    await store.remove(t, id);
+    if (paths.length) try { await store.removePhotos(paths); } catch (e) { console.error(e); }
+    await loadData();
+  }
   async function loadData() {
     var db = {};
     await Promise.all(CRM.TABLES.map(async function (t) { try { db[t] = await store.list(t); } catch (e) { db[t] = []; if (S.me && S.me.role === "staff") toast("Impossibile leggere " + t + ": " + e.message, true); } }));
     S.db = db;
+    await signUrls();
   }
+  /* ------------------------------------------------------------- foto ---- */
+  async function signUrls() {
+    var need = T("attachments").map(function (a) { return a.path; }).filter(function (p) { return !S.urls[p]; });
+    if (need.length) try { Object.assign(S.urls, await store.photoUrls(need)); } catch (e) { console.error(e); }
+  }
+  /* Ridotta nel browser prima dell'invio: una foto da telefono pesa 4-8 MB,
+     cosi' ne pesa qualche centinaio di KB e perde i dati EXIF (posizione). */
+  async function shrink(file) {
+    if (!/^image\//.test(file.type)) throw new Error("\u201c" + file.name + "\u201d non è un'immagine.");
+    var bmp;
+    try { bmp = await createImageBitmap(file); } catch (e) { throw new Error("Impossibile leggere \u201c" + file.name + "\u201d: usa una foto JPG o PNG."); }
+    var max = store.photoMax, k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error("Conversione della foto non riuscita.")); }, "image/jpeg", 0.82); });
+  }
+  /* Prima si preparano TUTTE le foto, poi si scrive: se una non si legge
+     non resta un messaggio pubblicato a meta'. */
+  async function preparePhotos(files) {
+    files = Array.prototype.slice.call(files || []);
+    if (files.length > 8) throw new Error("Massimo 8 foto per volta.");
+    var out = [];
+    for (var i = 0; i < files.length; i++) out.push({ blob: await shrink(files[i]), name: String(files[i].name || "foto").slice(0, 120) });
+    return out;
+  }
+  async function addPhotos(photos, link) {
+    for (var i = 0; i < photos.length; i++) {
+      var path = await store.uploadPhoto(link.project_id, photos[i].blob);
+      await ins("attachments", { project_id: link.project_id, milestone_id: link.milestone_id || null, update_id: link.update_id || null, path: path, name: photos[i].name, uploaded_by: S.me.id });
+    }
+    await signUrls();
+  }
+  function photosOf(key, id) { return T("attachments").filter(function (a) { return a[key] === id; }).sort(by("created_at")); }
+  function thumbs(list) {
+    return list.length ? '<div class="thumbs">' + list.map(function (a) { return '<button type="button" class="thumb" data-act="photo" data-id="' + a.id + '" aria-label="Apri la foto ' + esc(a.name) + '"><img src="' + esc(S.urls[a.path] || "") + '" alt="" loading="lazy" width="76" height="76"></button>'; }).join("") + "</div>" : "";
+  }
+  function filePick(label, attrs) { return '<label class="filebtn"><input type="file" accept="image/*" multiple ' + attrs + "><span>" + label + "</span></label>"; }
   function progress(pid) {
     var ms = T("milestones").filter(function (m) { return m.project_id === pid; });
     if (!ms.length) return 0;
@@ -286,7 +330,7 @@
       '<ol class="phases">' + ms.map(function (m, i) {
         return '<li class="ph-' + m.status + '"><button class="state" data-act="phase" data-id="' + m.id + '" title="Clicca per cambiare stato">' + ST_LABEL[m.status] + '</button><span class="ph-title">' + esc(m.title) + "</span>" +
           '<input type="date" value="' + esc(m.due_date || "") + '" data-chg="phaseDate" data-id="' + m.id + '" aria-label="Scadenza della fase ' + esc(m.title) + '">' +
-          '<span class="ph-tools">' + (i ? '<button class="icon" data-act="phaseUp" data-id="' + m.id + '" aria-label="Sposta su">↑</button>' : "") + '<button class="icon" data-act="phaseRename" data-id="' + m.id + '" aria-label="Rinomina">✎</button><button class="icon" data-act="phaseDel" data-id="' + m.id + '" aria-label="Elimina fase">×</button></span></li>';
+          '<span class="ph-tools">' + (i ? '<button class="icon" data-act="phaseUp" data-id="' + m.id + '" aria-label="Sposta su">↑</button>' : "") + '<button class="icon" data-act="phaseRename" data-id="' + m.id + '" aria-label="Rinomina">✎</button><button class="icon" data-act="phaseDel" data-id="' + m.id + '" aria-label="Elimina fase">×</button></span>' + filePick("+ Foto", 'data-chg="phasePhotos" data-id="' + m.id + '" aria-label="Aggiungi foto alla fase ' + esc(m.title) + '"') + thumbs(photosOf("milestone_id", m.id)) + "</li>";
       }).join("") + '</ol><form class="inline" data-form="phaseAdd" data-id="' + p.id + '">' + input("title", "", 'placeholder="Aggiungi una fase" required aria-label="Nuova fase"') + '<button class="btn ghost sm">Aggiungi</button></form>';
   }
   function taskRow(t, staff) {
@@ -302,11 +346,11 @@
       (ts.length ? '<ul class="tlist">' + ts.map(function (t) { return taskRow(t, true); }).join("") + "</ul>" : empty("Nessuna scadenza. Quelle \"attese dal cliente\" compaiono nel suo portale come cose da fare."));
   }
   function updateItem(u, staff) {
-    return '<li class="up ' + (u.author_role === "client" ? "from-client" : "from-staff") + (u.client_visible ? "" : " internal") + '"><div class="ev-meta"><strong>' + esc(u.author_name || (u.author_role === "client" ? "Cliente" : "Varco")) + "</strong>" + (staff && !u.client_visible ? '<span class="badge int">Nota interna</span>' : "") + '<time class="dim">' + fmtTs(u.created_at) + "</time>" + (staff ? '<button class="icon" data-act="delUpdate" data-id="' + u.id + '" aria-label="Elimina">×</button>' : "") + "</div><p>" + esc(u.body) + "</p></li>";
+    return '<li class="up ' + (u.author_role === "client" ? "from-client" : "from-staff") + (u.client_visible ? "" : " internal") + '"><div class="ev-meta"><strong>' + esc(u.author_name || (u.author_role === "client" ? "Cliente" : "Varco")) + "</strong>" + (staff && !u.client_visible ? '<span class="badge int">Nota interna</span>' : "") + '<time class="dim">' + fmtTs(u.created_at) + "</time>" + (staff ? '<button class="icon" data-act="delUpdate" data-id="' + u.id + '" aria-label="Elimina">×</button>' : "") + "</div>" + (u.body ? "<p>" + esc(u.body) + "</p>" : "") + thumbs(photosOf("update_id", u.id)) + "</li>";
   }
   function tabUpdates(p) {
     var us = T("updates").filter(function (u) { return u.project_id === p.id; }).sort(by("created_at")).reverse();
-    return '<form class="composer" data-form="update" data-id="' + p.id + '"><textarea name="body" rows="3" required placeholder="Scrivi un aggiornamento: cosa è stato fatto, cosa succede adesso." aria-label="Aggiornamento"></textarea><div class="row"><label class="check"><input type="checkbox" name="client_visible" checked> Visibile al cliente</label><button class="btn sm">Pubblica</button></div></form>' +
+    return '<form class="composer" data-form="update" data-id="' + p.id + '"><textarea name="body" rows="3" placeholder="Scrivi un aggiornamento: cosa è stato fatto, cosa succede adesso." aria-label="Aggiornamento"></textarea><div class="row">' + filePick("Allega foto", 'data-chg="pickPhotos" aria-label="Allega foto"') + '<label class="check"><input type="checkbox" name="client_visible" checked> Visibile al cliente</label><button class="btn sm">Pubblica</button></div></form>' +
       (us.length ? '<ul class="feed">' + us.map(function (u) { return updateItem(u, true); }).join("") + "</ul>" : empty("Nessun aggiornamento. I messaggi che il cliente scrive dal portale arrivano qui."));
   }
   function tabReports(p) {
@@ -401,11 +445,11 @@
     if (ps.length > 1) html += '<div class="ptabs">' + ps.map(function (x) { return '<button data-act="proj" data-cid="' + cid + '" data-pid="' + x.id + '" aria-pressed="' + (x.id === p.id) + '"><span>' + esc(svc(x.service).label) + '</span><span class="mono">' + progress(x.id) + "%</span></button>"; }).join("") + "</div>";
     html += '<section class="card hero"><span class="label">' + esc(svc(p.service).label) + (p.status === "in_pausa" ? " · in pausa" : p.status === "completato" ? " · completato" : "") + "</span><h2>" + esc(p.title) + "</h2>" + (p.summary ? '<p class="summary">' + esc(p.summary) + "</p>" : "") +
       '<div class="hero-stats"><div><span class="label">Avanzamento</span><strong class="mono">' + pct + '%</strong></div><div><span class="label">Fase attuale</span><strong>' + (ph ? esc(ph.title) : "Completato") + "</strong></div>" + (p.due_date ? '<div><span class="label">Consegna prevista</span><strong>' + fmtDate(p.due_date) + "</strong></div>" : "") + '</div><span class="pbar big" role="img" aria-label="Avanzamento ' + pct + '%"><i style="width:' + pct + '%"></i></span></section>';
-    html += '<div class="grid2"><section class="card"><div class="card-head"><h2>Le fasi del lavoro</h2></div><ol class="track">' + ms.map(function (m) { return '<li class="ph-' + m.status + '"><span class="node"></span><div><strong>' + esc(m.title) + '</strong><span class="dim">' + (m.status === "fatto" ? "Completata" + (m.done_at ? " il " + fmtDate(m.done_at) : "") : m.status === "in_corso" ? "In corso" + (m.due_date ? " · prevista per il " + fmtDate(m.due_date) : "") : m.due_date ? "Prevista per il " + fmtDate(m.due_date) : "Da iniziare") + "</span></div></li>"; }).join("") + "</ol></section><div class=\"stack\">" +
+    html += '<div class="grid2"><section class="card"><div class="card-head"><h2>Le fasi del lavoro</h2></div><ol class="track">' + ms.map(function (m) { return '<li class="ph-' + m.status + '"><span class="node"></span><div><strong>' + esc(m.title) + '</strong><span class="dim">' + (m.status === "fatto" ? "Completata" + (m.done_at ? " il " + fmtDate(m.done_at) : "") : m.status === "in_corso" ? "In corso" + (m.due_date ? " · prevista per il " + fmtDate(m.due_date) : "") : m.due_date ? "Prevista per il " + fmtDate(m.due_date) : "Da iniziare") + "</span>" + thumbs(photosOf("milestone_id", m.id)) + "</div></li>"; }).join("") + "</ol></section><div class=\"stack\">" +
       '<section class="card' + (todo ? " need" : "") + '"><div class="card-head"><h2>Cosa ci serve da te</h2></div>' + (mine.length ? '<ul class="tlist">' + mine.map(function (t) { return taskRow(t, false); }).join("") + '</ul><p class="dim small">' + (todo ? "Spunta una voce quando l\'hai fatta: ci arriva subito." : "Tutto fatto, grazie. Niente in sospeso da parte tua.") + "</p>" : empty("Niente in sospeso da parte tua.")) + "</section>" +
       '<section class="card"><div class="card-head"><h2>Prossime scadenze</h2></div>' + (ours.length ? '<ul class="dlist">' + ours.slice(0, 5).map(function (t) { return "<li><span>" + esc(t.title) + '</span><time class="mono">' + fmtDate(t.due_date) + " · " + rel(t.due_date) + "</time></li>"; }).join("") + "</ul>" : empty("Nessuna scadenza in calendario.")) + "</section></div></div>";
     if (p.reports_included) html += '<section class="card"><div class="card-head"><h2>Report e statistiche</h2></div>' + (reps.length ? statsBlock(reps) + '<ul class="reports">' + reps.slice().reverse().map(function (r) { return "<li><div><strong>" + fmtMonth(r.period) + (r.title ? " — " + esc(r.title) : "") + "</strong>" + (r.summary ? "<p>" + esc(r.summary) + "</p>" : "") + "</div>" + (/^https?:\/\//.test(r.url) ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(r.url) + '">Apri il report completo</a>' : "") + "</li>"; }).join("") + "</ul>" : empty("Il primo report arriva alla fine del primo mese di lavoro.")) + "</section>";
-    html += '<section class="card"><div class="card-head"><h2>Aggiornamenti</h2></div>' + (preview ? "" : '<form class="composer" data-form="clientMsg" data-id="' + p.id + '"><textarea name="body" rows="2" required placeholder="Hai una domanda o una richiesta? Scrivila qui." aria-label="Messaggio"></textarea><button class="btn sm">Invia</button></form>') +
+    html += '<section class="card"><div class="card-head"><h2>Aggiornamenti</h2></div>' + (preview ? "" : '<form class="composer" data-form="clientMsg" data-id="' + p.id + '"><textarea name="body" rows="2" placeholder="Hai una domanda o una richiesta? Scrivila qui." aria-label="Messaggio"></textarea><div class="row">' + filePick("Allega foto", 'data-chg="pickPhotos" aria-label="Allega foto"') + '<button class="btn sm">Invia</button></div></form>') +
       (ups.length ? '<ul class="feed">' + ups.map(function (u) { return updateItem(u, false); }).join("") + "</ul>" : empty("Ancora nessun aggiornamento.")) + "</section>";
     return html;
   }
@@ -444,7 +488,7 @@
 
   var A = {
     close: closeModal,
-    logout: function () { run(async function () { await store.signOut(); S.me = null; S.db = null; closeModal(); location.hash = "#/"; }); },
+    logout: function () { run(async function () { await store.signOut(); S.me = null; S.db = null; S.urls = {}; closeModal(); location.hash = "#/"; }); },
     demo: function (d) { run(async function () { await store.signIn(d.as === "team" ? "team@demo.varco" : "cliente@demo.varco", "demo"); await enter(); }); },
     resetDemo: function () { confirmDo("Ripristinare i dati demo? Le modifiche fatte qui vanno perse.", async function () { store.resetDemo(); S.me = null; location.hash = "#/"; }); },
     newLead: function () { S.ui.draft = null; openModal(function () { return leadForm(S.ui.draft); }); },
@@ -477,6 +521,8 @@
     editReport: function (d) { var r = get("reports", d.id); openModal(function () { return reportForm(r, get("projects", r.project_id)); }); },
     delReport: function (d) { confirmDo("Eliminare questo report?", async function () { closeModal(); await del("reports", d.id); }); },
     agenda: function (d) { S.ui.agenda = d.v; render(); },
+    photo: function (d) { openModal(function () { var a = get("attachments", d.id); if (!a) return "<p>Foto non trovata.</p>"; return '<figure class="lightbox"><img src="' + esc(S.urls[a.path] || "") + '" alt="' + esc(a.name) + '"><figcaption><span class="dim small">' + esc(a.name) + " · " + fmtTs(a.created_at) + "</span>" + (S.me.role === "staff" ? '<button class="link bad" data-act="delPhoto" data-id="' + a.id + '">Elimina foto</button>' : "") + "</figcaption></figure>"; }, "wide"); },
+    delPhoto: function (d) { confirmDo("Eliminare questa foto?", async function () { closeModal(); await del("attachments", d.id); }); },
     delUser: function (d) { confirmDo("Rimuovere questo accesso? La persona non potrà più entrare.", async function () { await store.deleteUser(d.id); await loadData(); toast("Accesso rimosso."); }); },
     resetPw: function (d) { var u = get("profiles", d.id), pw = genPassword(); confirmDo("Generare una nuova password per " + u.email + "? Quella attuale smette di funzionare.", async function () { await store.resetPassword(u.id, pw); S.ui.creds = credsBox(u, pw); }); },
     copyCreds: function () { var t = document.getElementById("credsText").textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Copiato."); }, function () { toast("Seleziona il testo e copialo a mano.", true); }); },
@@ -524,8 +570,8 @@
     phaseAdd: async function (v, form) { var ms = T("milestones").filter(function (m) { return m.project_id === form.dataset.id; }); await ins("milestones", { project_id: form.dataset.id, title: v.title.trim(), position: ms.reduce(function (a, m) { return Math.max(a, m.position + 1); }, 0), status: "da_fare", due_date: null, done_at: null }); },
     taskAdd: async function (v, form) { await ins("tasks", { project_id: form.dataset.id, title: v.title.trim(), due_date: v.due_date || null, done: false, done_at: null, side: v.side, client_visible: v.client_visible === "on", notes: "" }); },
     task: async function (v, form) { await upd("tasks", form.dataset.id, { title: v.title.trim(), due_date: v.due_date || null, side: v.side, client_visible: v.client_visible === "on" }); closeModal(); },
-    update: async function (v, form) { await ins("updates", { project_id: form.dataset.id, body: v.body.trim(), author_id: S.me.id, author_name: S.me.full_name || "Varco", author_role: "staff", client_visible: v.client_visible === "on" }); },
-    clientMsg: async function (v, form) { await ins("updates", { project_id: form.dataset.id, body: v.body.trim(), author_id: S.me.id, author_name: S.me.full_name || "Cliente", author_role: "client", client_visible: true }); toast("Messaggio inviato."); },
+    update: function (v, form) { return postUpdate(v, form, "staff"); },
+    clientMsg: async function (v, form) { await postUpdate(v, form, "client"); toast("Messaggio inviato."); },
     report: async function (v, form) {
       var labels = [].concat(v.m_label || []), values = [].concat(v.m_value || []), metrics = [];
       labels.forEach(function (l, i) { if (l.trim() && values[i] !== "") metrics.push({ label: l.trim(), value: Number(values[i]) }); });
@@ -537,7 +583,16 @@
     clientAccess: async function (v, form) { var pw = genPassword(), u = await store.createUser({ email: v.email.trim(), password: pw, full_name: v.full_name.trim(), role: "client", client_id: form.dataset.id }); await loadData(); S.ui.creds = credsBox(u, pw); },
     myPassword: async function (v) { await store.changePassword(v.password); closeModal(); toast("Password cambiata."); }
   };
+  async function postUpdate(v, form, role) {
+    var files = form.querySelector("input[type=file]").files, body = v.body.trim();
+    if (!body && !files.length) throw new Error("Scrivi un messaggio o allega una foto.");
+    var photos = await preparePhotos(files);
+    var u = await ins("updates", { project_id: form.dataset.id, body: body, author_id: S.me.id, author_name: S.me.full_name || (role === "staff" ? "Varco" : "Cliente"), author_role: role, client_visible: role === "client" || v.client_visible === "on" });
+    if (photos.length) { toast("Caricamento foto…"); await addPhotos(photos, { project_id: form.dataset.id, update_id: u.id }); }
+  }
   var C = {
+    pickPhotos: function (el) { el.nextElementSibling.textContent = el.files.length ? el.files.length + " foto " + (el.files.length === 1 ? "pronta" : "pronte") : "Allega foto"; },
+    phasePhotos: function (el) { var m = get("milestones", el.dataset.id); toast("Caricamento foto…"); run(async function () { await addPhotos(await preparePhotos(el.files), { project_id: m.project_id, milestone_id: m.id }); toast("Foto aggiunte."); }); },
     fSource: function (el) { S.ui.fSource = el.value; render(); },
     fService: function (el) { S.ui.fService = el.value; render(); },
     srcPick: function (el) { var f = el.form, v = values(f); S.ui.draft = Object.assign(S.ui.draft || {}, v, { id: f.dataset.id || undefined, source: el.value, channel: CRM.SOURCES[el.value].channels[0][0] }); drawModal(); },

@@ -63,7 +63,7 @@
 
   CRM.EVENT_KINDS = [["nota", "Nota"], ["chiamata", "Chiamata"], ["email", "Email"], ["messaggio", "Messaggio"], ["incontro", "Incontro"]];
   CRM.LOST_REASONS = ["Prezzo", "Tempistiche", "Ha scelto un altro fornitore", "Non risponde più", "Non è il momento", "Non in target", "Altro"];
-  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports"];
+  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports", "attachments"];
 
   /* ---- dati demo: date relative a oggi, cosi' la demo sembra sempre viva ---- */
   function iso(offsetDays) {

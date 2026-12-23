@@ -93,7 +93,7 @@ ErrorDocument 404 /404.html
 # Su un hosting solo-Apache il CRM si apre ma non puo' creare utenti.
 <If "%{REQUEST_URI} =~ m#^/crm#">
   <IfModule mod_headers.c>
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
     Header always set X-Frame-Options "DENY"
     Header always set X-Robots-Tag "noindex, nofollow"
   </IfModule>

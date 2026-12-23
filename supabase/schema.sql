@@ -129,6 +129,24 @@ create table if not exists public.reports (
   published   boolean not null default false
 );
 
+-- Foto caricate su una fase (milestone_id) o in un messaggio (update_id).
+-- Il file sta nel bucket privato "crm-files", in una cartella col nome del
+-- progetto: path = '<project_id>/<uuid>.jpg'.
+create table if not exists public.attachments (
+  id           uuid primary key default gen_random_uuid(),
+  created_at   timestamptz not null default now(),
+  project_id   uuid not null references public.projects (id) on delete cascade,
+  milestone_id uuid references public.milestones (id) on delete cascade,
+  update_id    uuid references public.updates (id) on delete cascade,
+  -- unique: un file appartiene a una sola riga. Senza, un cliente potrebbe
+  -- registrare un secondo allegato sullo stesso file di una nota interna e
+  -- ottenere cosi' il permesso di leggerlo.
+  path         text not null unique,
+  name         text not null default '',
+  uploaded_by  uuid
+);
+create index if not exists attachments_proj_idx on public.attachments (project_id);
+
 create index if not exists leads_stage_idx       on public.leads (stage);
 create index if not exists lead_events_lead_idx  on public.lead_events (lead_id);
 create index if not exists projects_client_idx   on public.projects (client_id);
@@ -204,19 +222,20 @@ alter table public.milestones  enable row level security;
 alter table public.tasks       enable row level security;
 alter table public.updates     enable row level security;
 alter table public.reports     enable row level security;
+alter table public.attachments enable row level security;
 
 -- Nessun accesso anonimo; agli utenti autenticati i privilegi di tabella,
 -- poi sono le policy a decidere riga per riga.
 revoke all on public.profiles, public.clients, public.leads, public.lead_events, public.projects,
-              public.milestones, public.tasks, public.updates, public.reports from anon;
+              public.milestones, public.tasks, public.updates, public.reports, public.attachments from anon;
 grant select, insert, update, delete on public.profiles, public.clients, public.leads, public.lead_events,
-              public.projects, public.milestones, public.tasks, public.updates, public.reports to authenticated;
+              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments to authenticated;
 
 -- staff: tutto, su tutte le tabelle
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports'] loop
+  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments'] loop
     execute format('drop policy if exists staff_all on public.%I', t);
     execute format('create policy staff_all on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;
@@ -248,6 +267,53 @@ create policy client_read on public.reports for select to authenticated using (p
 drop policy if exists client_write on public.updates;
 create policy client_write on public.updates for insert to authenticated
   with check (author_id = auth.uid() and author_role = 'client' and client_visible and public.is_my_project(project_id));
+
+-- ---- foto --------------------------------------------------------------------
+-- Il cliente vede le foto delle fasi dei suoi progetti e quelle dei messaggi
+-- che puo' leggere (la sottoquery su updates passa dalla RLS di updates:
+-- una nota interna resta invisibile, foto comprese).
+drop policy if exists client_read on public.attachments;
+create policy client_read on public.attachments for select to authenticated
+  using (public.is_my_project(project_id)
+         and (update_id is null or exists (select 1 from public.updates u where u.id = update_id)));
+
+-- Puo' allegare foto solo a un proprio messaggio, e solo dentro la cartella
+-- del proprio progetto: senza il controllo sul path potrebbe registrare una
+-- riga che punta al file di un altro cliente e farsi dare il permesso di leggerlo.
+drop policy if exists client_write on public.attachments;
+create policy client_write on public.attachments for insert to authenticated
+  with check (public.is_my_project(project_id)
+              and milestone_id is null
+              and uploaded_by = auth.uid()
+              and path like project_id::text || '/%'
+              and exists (select 1 from public.updates u where u.id = update_id and u.author_id = auth.uid()));
+
+-- Bucket privato: niente URL pubblici, solo link firmati a tempo.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('crm-files', 'crm-files', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists crm_staff_all on storage.objects;
+create policy crm_staff_all on storage.objects for all to authenticated
+  using (bucket_id = 'crm-files' and public.is_staff())
+  with check (bucket_id = 'crm-files' and public.is_staff());
+
+-- Lettura: solo i file per cui esiste un allegato che il cliente puo' vedere.
+-- Non basta "sta nella cartella del mio progetto": li' dentro ci sono anche
+-- le foto delle note interne.
+drop policy if exists crm_client_read on storage.objects;
+create policy crm_client_read on storage.objects for select to authenticated
+  using (bucket_id = 'crm-files'
+         and exists (select 1 from public.attachments a
+                      -- "objects.name" per esteso: anche attachments ha una
+                      -- colonna name, e senza prefisso vincerebbe quella.
+                      where a.path = objects.name and objects.name like a.project_id::text || '/%'));
+
+drop policy if exists crm_client_upload on storage.objects;
+create policy crm_client_upload on storage.objects for insert to authenticated
+  with check (bucket_id = 'crm-files'
+              and (storage.foldername(name))[1] ~ '^[0-9a-f-]{36}$'
+              and public.is_my_project(((storage.foldername(name))[1])::uuid));
 
 -- ============================================================================
 -- DOPO AVER ESEGUITO QUESTO FILE: crea il primo utente del team da
