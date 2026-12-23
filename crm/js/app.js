@@ -33,7 +33,40 @@
   function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + ">" + esc(label) + "</option>"; }
   function field(label, html, cls) { return '<label class="field ' + (cls || "") + '"><span>' + label + "</span>" + html + "</label>"; }
   function input(name, val, extra) { return '<input name="' + name + '" value="' + esc(val == null ? "" : val) + '" ' + (extra || "") + ">"; }
-  function empty(text) { return '<p class="empty">' + text + "</p>"; }
+  function empty(text) { return '<p class="empty">' + ico("inbox") + "<span>" + text + "</span></p>"; }
+  /* Icone: SVG in linea, tratto 1.75 su griglia 24. Decorative: il nome
+     accessibile lo porta sempre il testo o l'aria-label del controllo. */
+  var ICONS = {
+    grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    funnel: '<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18.5 14.8c1.7.8 2.7 2.5 3 5.200"/>',
+    checks: '<path d="M4 6.5l1.5 1.5L8 5.5"/><path d="M4 12.5l1.5 1.5L8 11.5"/><path d="M4 18.5l1.5 1.5L8 17.5"/><path d="M12 7h8M12 13h8M12 19h8"/>',
+    calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    chart: '<path d="M3 21h18"/><path d="M6 21v-8M12 21V5M18 21V10"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    logout: '<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M15 16l4-4-4-4M19 12H9"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    pencil: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    okc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+    flag: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
+    inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 3h5L16 13h5"/>'
+  };
+  function ico(name) { return '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || "") + "</svg>"; }
   function genPassword() { var a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", o = "", r = new Uint32Array(12); crypto.getRandomValues(r); for (var i = 0; i < 12; i++) o += a[r[i] % a.length]; return o; }
 
   var toastT;
@@ -125,7 +158,7 @@
   dlg.addEventListener("close", function () { if (dlg.open) return; S.modal = null; dlg.innerHTML = ""; leaveLead(); });
   dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
   function openModal(fn, cls) { S.modal = { fn: fn, cls: cls || "" }; drawModal(); if (!dlg.open) dlg.showModal(); }
-  function drawModal() { if (!S.modal) return; var y = dlg.scrollTop; dlg.className = S.modal.cls; dlg.innerHTML = '<button class="x" data-act="close" aria-label="Chiudi">×</button>' + S.modal.fn(); dlg.scrollTop = y; }
+  function drawModal() { if (!S.modal) return; var y = dlg.scrollTop; dlg.className = S.modal.cls; dlg.innerHTML = '<button class="x" data-act="close" aria-label="Chiudi">' + ico("x") + "</button>" + S.modal.fn(); dlg.scrollTop = y; }
   /* Svuotato alla chiusura: non deve restare nel DOM niente della sessione precedente. */
   function closeModal() { if (dlg.open) dlg.close(); S.modal = null; dlg.innerHTML = ""; leaveLead(); }
   function refresh() { render(); drawModal(); }
@@ -149,11 +182,13 @@
     else if (page === "impostazioni") body = viewSettings();
     else if (page === "anteprima" && r[1]) body = viewPreview(r[1]);
     else { page = "panoramica"; body = viewDashboard(); }
-    var nav = [["panoramica", "Panoramica"], ["prospect", "Prospect"], ["lead", "Lead"], ["clienti", "Clienti"], ["scadenze", "Scadenze"], ["calendario", "Calendario"], ["statistiche", "Statistiche"], ["impostazioni", "Impostazioni"]];
+    var groups = [["", [["panoramica", "Panoramica", "grid"]]], ["Vendite", [["prospect", "Prospect", "target"], ["lead", "Lead", "funnel"]]],
+      ["Lavoro", [["clienti", "Clienti", "users"], ["scadenze", "Scadenze", "checks"], ["calendario", "Calendario", "calendar"]]], ["Andamento", [["statistiche", "Statistiche", "chart"], ["impostazioni", "Impostazioni", "sliders"]]]];
     var late = agendaItems().filter(function (i) { return i.date <= today() && i.kind !== "evento"; }).length;
-    app.innerHTML = '<div class="shell"><aside class="side"><a class="logo" href="#/"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"></a><nav aria-label="Sezioni">' +
-      nav.map(function (n) { return '<a href="#/' + n[0] + '"' + (page === n[0] || (page === "anteprima" && n[0] === "clienti") ? ' aria-current="page"' : "") + ">" + n[1] + (n[0] === "scadenze" && late ? '<span class="count">' + late + "</span>" : "") + "</a>"; }).join("") +
-      '</nav><div class="side-foot"><span>' + esc(S.me.full_name || S.me.email) + '</span><button class="link" data-act="logout">Esci</button></div></aside><main class="main">' +
+    var who = S.me.full_name || S.me.email || "", logo = '<img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32">';
+    app.innerHTML = '<div class="shell"><header class="topbar"><a class="logo" href="#/">' + logo + '</a><button class="icon" data-act="logout" aria-label="Esci" title="Esci">' + ico("logout") + '</button></header><aside class="side"><a class="logo" href="#/">' + logo + '</a><nav aria-label="Sezioni">' +
+      groups.map(function (g) { return '<div class="nav-g">' + (g[0] ? '<p class="nav-h">' + g[0] + "</p>" : "") + g[1].map(function (n) { return '<a href="#/' + n[0] + '"' + (page === n[0] || (page === "anteprima" && n[0] === "clienti") ? ' aria-current="page"' : "") + ">" + ico(n[2]) + '<span class="nl">' + n[1] + "</span>" + (n[0] === "scadenze" && late ? '<span class="count" title="In ritardo o in scadenza oggi">' + late + "</span>" : "") + "</a>"; }).join("") + "</div>"; }).join("") +
+      '</nav><div class="side-foot"><span class="avatar" aria-hidden="true">' + esc(who.charAt(0).toUpperCase()) + '</span><span class="who"><strong>' + esc(who) + '</strong><span>Team Varco</span></span><button class="icon" data-act="logout" aria-label="Esci" title="Esci">' + ico("logout") + '</button></div></aside><main class="main">' +
       (store.mode === "demo" ? '<div class="demo-bar">Modalità demo — i dati restano solo in questo browser. <a href="#/impostazioni">Come attivarlo davvero</a></div>' : "") + body + "</main></div>";
     if (page === "lead" && r[1] && get("leads", r[1]) && !S.modal) openLead(r[1]);
     if (page === "prospect" && r[1] && get("prospects", r[1]) && !S.modal) openProspect(r[1]);
@@ -208,10 +243,10 @@
     var activeClients = new Set(active.map(function (p) { return p.client_id; })).size;
     var pipe = open.reduce(function (a, l) { return a + (Number(l.value) || 0); }, 0);
     var conv = won.length + lost.length ? Math.round(100 * won.length / (won.length + lost.length)) + "%" : "—";
-    function kpi(label, value, sub, href) { return '<a class="kpi" href="' + href + '"><span class="label">' + label + '</span><strong>' + value + '</strong><span class="dim">' + sub + "</span></a>"; }
-    return '<header class="head"><div><h1>Panoramica</h1><p class="dim">' + new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</p></div><button class="btn" data-act="newLead">+ Nuovo lead</button></header>' +
-      '<div class="kpis">' + kpi("Lead aperti", open.length, "in trattativa o da sentire", "#/lead") + kpi("Valore pipeline", money(pipe) || "0 €", "stima dei lead aperti", "#/lead") +
-      kpi("Conversione", conv, won.length + " vinti · " + lost.length + " persi", "#/statistiche") + kpi("Clienti attivi", activeClients, active.length + " progetti in corso", "#/clienti") + "</div>" +
+    function kpi(label, value, sub, href, icon) { return '<a class="kpi" href="' + href + '"><span class="kpi-top"><span class="label">' + label + '</span><span class="kpi-ico">' + ico(icon) + '</span></span><strong>' + value + '</strong><span class="dim">' + sub + "</span></a>"; }
+    return '<header class="head"><div><h1>Panoramica</h1><p class="dim">' + new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</p></div><button class="btn" data-act="newLead">' + ico("plus") + 'Nuovo lead</button></header>' +
+      '<div class="kpis">' + kpi("Lead aperti", open.length, "in trattativa o da sentire", "#/lead", "funnel") + kpi("Valore pipeline", money(pipe) || "0 €", "stima dei lead aperti", "#/lead", "trend") +
+      kpi("Conversione", conv, won.length + " vinti · " + lost.length + " persi", "#/statistiche", "okc") + kpi("Clienti attivi", activeClients, active.length + " progetti in corso", "#/clienti", "users") + "</div>" +
       '<div class="grid2"><section class="card"><div class="card-head"><h2>Da fare nei prossimi 7 giorni</h2><a href="#/scadenze">Tutte le scadenze</a></div>' +
       (soon.length ? '<ul class="alist">' + soon.slice(0, 9).map(agendaRow).join("") + "</ul>" : empty("Niente in scadenza: nessun follow-up e nessuna consegna nei prossimi 7 giorni.")) + "</section>" +
       '<section class="card"><div class="card-head"><h2>Lead aperti per fonte</h2><a href="#/statistiche">Statistiche</a></div>' + sourceBars(open) +
@@ -260,7 +295,7 @@
   }
   function viewLeads() {
     var u = S.ui;
-    return '<header class="head"><div><h1>Lead</h1><p class="dim">Dal primo contatto alla firma: trascina le schede tra le fasi.</p></div><div class="row"><button class="btn ghost" data-act="csv">Esporta CSV</button><button class="btn" data-act="newLead">+ Nuovo lead</button></div></header>' +
+    return '<header class="head"><div><h1>Lead</h1><p class="dim">Dal primo contatto alla firma: trascina le schede tra le fasi.</p></div><div class="row"><button class="btn ghost" data-act="csv">Esporta CSV</button><button class="btn" data-act="newLead">' + ico("plus") + 'Nuovo lead</button></div></header>' +
       '<div class="toolbar"><input type="search" placeholder="Cerca nome, azienda, campagna…" value="' + esc(u.q) + '" data-inp="q" aria-label="Cerca lead">' +
       '<select data-chg="fSource" aria-label="Filtra per fonte">' + opt("", "Tutte le fonti", u.fSource) + Object.keys(CRM.SOURCES).map(function (k) { return opt(k, CRM.SOURCES[k].label, u.fSource); }).join("") + "</select>" +
       '<select data-chg="fService" aria-label="Filtra per servizio">' + opt("", "Tutti i servizi", u.fService) + CRM.SERVICES.map(function (s) { return opt(s.id, s.label, u.fService); }).join("") + "</select>" +
@@ -338,7 +373,7 @@
     var u = S.ui, all = T("prospects"), n = function (st) { return all.filter(function (p) { return p.status === st; }).length; };
     var sent = all.filter(function (p) { return p.sent_at; }).length, due = all.filter(function (p) { return p.status === "inviato" && p.followup_due && p.followup_due <= today(); }).length;
     function kpi(label, value, sub, st) { return '<button class="kpi" data-act="pStatus" data-v="' + st + '"><span class="label">' + label + "</span><strong>" + value + '</strong><span class="dim">' + sub + "</span></button>"; }
-    return '<header class="head"><div><h1>Prospect</h1><p class="dim">Aziende da contattare con un video su misura. Il CRM prepara messaggio e canale: l\'invio lo fa sempre una persona, dal proprio account.</p></div><div class="row wrap"><button class="btn ghost" data-act="pImport">Importa</button><button class="btn" data-act="newProspect">+ Nuovo prospect</button></div></header>' +
+    return '<header class="head"><div><h1>Prospect</h1><p class="dim">Aziende da contattare con un video su misura. Il CRM prepara messaggio e canale: l\'invio lo fa sempre una persona, dal proprio account.</p></div><div class="row wrap"><button class="btn ghost" data-act="pImport">Importa</button><button class="btn" data-act="newProspect">' + ico("plus") + 'Nuovo prospect</button></div></header>' +
       '<div class="kpis">' + kpi("Da rivedere", n("revisione"), "video e messaggio da approvare", "revisione") + kpi("Pronti da inviare", n("pronto"), "approvati, in attesa di invio", "pronto") + kpi("Follow-up da fare", due, "inviati, senza risposta", "inviato") + kpi("Risposte", n("risposta"), sent ? Math.round(100 * n("risposta") / sent) + "% dei " + sent + " inviati" : "ancora nessun invio", "risposta") + "</div>" +
       '<div class="toolbar"><input type="search" placeholder="Cerca azienda, settore, città…" value="' + esc(u.pq || "") + '" data-inp="pq" aria-label="Cerca prospect">' +
       '<select data-chg="pStatusSel" aria-label="Filtra per stato">' + opt("", "Tutti gli stati", u.pStatus || "") + CRM.PROSPECT_STAGES.map(function (s) { return opt(s[0], s[1] + " (" + n(s[0]) + ")", u.pStatus || ""); }).join("") + "</select>" +
@@ -389,7 +424,7 @@
       var n = new Set(projects.filter(function (p) { return p.service === s.id; }).map(function (p) { return p.client_id; })).size;
       return '<button data-act="cService" data-v="' + s.id + '" aria-pressed="' + (u.cService === s.id) + '"' + (n ? "" : ' class="zero"') + ">" + s.label + ' <span class="mono">' + n + "</span></button>";
     }).join("");
-    return '<header class="head"><div><h1>Clienti</h1><p class="dim">Divisi per servizio: ogni servizio attivo è un progetto con le sue fasi.</p></div><button class="btn" data-act="newClient">+ Nuovo cliente</button></header><div class="filterchips">' + chips + "</div>" +
+    return '<header class="head"><div><h1>Clienti</h1><p class="dim">Divisi per servizio: ogni servizio attivo è un progetto con le sue fasi.</p></div><button class="btn" data-act="newClient">' + ico("plus") + 'Nuovo cliente</button></header><div class="filterchips">' + chips + "</div>" +
       (clients.length ? '<div class="cgrid">' + clients.map(function (c) {
         var ps = projects.filter(function (p) { return p.client_id === c.id && (!u.cService || p.service === u.cService); });
         return '<a class="ccard" href="#/clienti/' + c.id + '"><h2>' + esc(c.company || c.name) + '</h2><p class="dim">' + esc(c.company ? c.name : c.email) + "</p>" +
@@ -402,11 +437,11 @@
     return n ? ' <span class="count">' + n + "</span>" : "";
   }
   function viewClient(id) {
-    var c = get("clients", id); if (!c) return empty("Cliente non trovato.") + '<a href="#/clienti">← Clienti</a>';
+    var c = get("clients", id); if (!c) return empty("Cliente non trovato.") + '<a class="back" href="#/clienti">' + ico("back") + "Clienti</a>";
     var ps = T("projects").filter(function (p) { return p.client_id === id; }).sort(by("created_at"));
     var sel = ps.find(function (p) { return p.id === S.ui.proj[id]; }) || ps[0];
     var acc = T("profiles").filter(function (p) { return p.client_id === id; }).length;
-    var html = '<a class="back" href="#/clienti">← Clienti</a><header class="head"><div><h1>' + esc(c.company || c.name) + '</h1><p class="dim">' + [c.company ? esc(c.name) : "", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>" : "", c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + "</a>" : "", c.source && CRM.SOURCES[c.source] ? "arrivato da " + CRM.SOURCES[c.source].label : ""].filter(Boolean).join(" · ") + "</p>" + (c.notes ? '<p class="note">' + esc(c.notes) + "</p>" : "") + "</div>" +
+    var html = '<a class="back" href="#/clienti">' + ico("back") + 'Clienti</a><header class="head"><div><h1>' + esc(c.company || c.name) + '</h1><p class="dim">' + [c.company ? esc(c.name) : "", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>" : "", c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + "</a>" : "", c.source && CRM.SOURCES[c.source] ? "arrivato da " + CRM.SOURCES[c.source].label : ""].filter(Boolean).join(" · ") + "</p>" + (c.notes ? '<p class="note">' + esc(c.notes) + "</p>" : "") + "</div>" +
       '<div class="row wrap"><a class="btn ghost" href="#/anteprima/' + id + '">Vedi come il cliente</a><button class="btn ghost" data-act="access" data-id="' + id + '">Accesso cliente' + (acc ? ' <span class="count ok">' + acc + "</span>" : "") + '</button><button class="btn ghost" data-act="editClient" data-id="' + id + '">Modifica</button></div></header>';
     html += '<div class="ptabs">' + ps.map(function (p) { return '<button data-act="proj" data-cid="' + id + '" data-pid="' + p.id + '" aria-pressed="' + (sel && sel.id === p.id) + '"><span>' + esc(svc(p.service).label) + '</span><span class="mono">' + progress(p.id) + "%</span></button>"; }).join("") + '<button class="add" data-act="newProject" data-id="' + id + '">+ Servizio</button></div>';
     if (!sel) return html + empty('Nessun servizio attivo per questo cliente. Aggiungine uno con "+ Servizio": le fasi tipiche vengono create da sole.');
@@ -427,14 +462,14 @@
       '<ol class="phases">' + ms.map(function (m, i) {
         return '<li class="ph-' + m.status + '"><button class="state" data-act="phase" data-id="' + m.id + '" title="Clicca per cambiare stato">' + ST_LABEL[m.status] + '</button><span class="ph-title">' + esc(m.title) + "</span>" +
           '<input type="date" value="' + esc(m.due_date || "") + '" data-chg="phaseDate" data-id="' + m.id + '" aria-label="Scadenza della fase ' + esc(m.title) + '">' +
-          '<span class="ph-tools">' + (i ? '<button class="icon" data-act="phaseUp" data-id="' + m.id + '" aria-label="Sposta su">↑</button>' : "") + '<button class="icon" data-act="phaseRename" data-id="' + m.id + '" aria-label="Rinomina">✎</button><button class="icon" data-act="phaseDel" data-id="' + m.id + '" aria-label="Elimina fase">×</button></span>' + filePick("+ Foto", 'data-chg="phasePhotos" data-id="' + m.id + '" aria-label="Aggiungi foto alla fase ' + esc(m.title) + '"') + thumbs(photosOf("milestone_id", m.id)) + "</li>";
+          '<span class="ph-tools">' + (i ? '<button class="icon" data-act="phaseUp" data-id="' + m.id + '" aria-label="Sposta su" title="Sposta su">' + ico("up") + "</button>" : "") + '<button class="icon" data-act="phaseRename" data-id="' + m.id + '" aria-label="Rinomina" title="Rinomina">' + ico("pencil") + '</button><button class="icon" data-act="phaseDel" data-id="' + m.id + '" aria-label="Elimina fase" title="Elimina fase">' + ico("x") + "</button></span>" + filePick("+ Foto", 'data-chg="phasePhotos" data-id="' + m.id + '" aria-label="Aggiungi foto alla fase ' + esc(m.title) + '"') + thumbs(photosOf("milestone_id", m.id)) + "</li>";
       }).join("") + '</ol><form class="inline" data-form="phaseAdd" data-id="' + p.id + '">' + input("title", "", 'placeholder="Aggiungi una fase" required aria-label="Nuova fase"') + '<button class="btn ghost sm">Aggiungi</button></form>';
   }
   function taskRow(t, staff) {
     var late = !t.done && t.due_date && t.due_date < today();
     return '<li class="trow' + (t.done ? " done" : "") + '"><input type="checkbox" ' + (t.done ? "checked " : "") + 'data-chg="taskDone" data-id="' + t.id + '" aria-label="Fatta: ' + esc(t.title) + '"><span class="t-title">' + esc(t.title) + "</span>" +
       (staff && t.side === "cliente" ? '<span class="badge soft">Cliente</span>' : "") + (staff && !t.client_visible ? '<span class="badge int">Interna</span>' : "") +
-      (t.due_date ? '<time class="mono' + (late ? " bad" : "") + '">' + fmtDate(t.due_date) + (t.done ? "" : " · " + rel(t.due_date)) + "</time>" : "") + (staff ? '<button class="icon" data-act="editTask" data-id="' + t.id + '" aria-label="Modifica scadenza">✎</button>' : "") + "</li>";
+      (t.due_date ? '<time class="mono' + (late ? " bad" : "") + '">' + fmtDate(t.due_date) + (t.done ? "" : " · " + rel(t.due_date)) + "</time>" : "") + (staff ? '<button class="icon" data-act="editTask" data-id="' + t.id + '" aria-label="Modifica scadenza" title="Modifica">' + ico("pencil") + "</button>" : "") + "</li>";
   }
   function tabTasks(p) {
     var ts = T("tasks").filter(function (t) { return t.project_id === p.id; }).sort(function (a, b) { return a.done - b.done || ((a.due_date || "9999") < (b.due_date || "9999") ? -1 : 1); });
@@ -452,7 +487,7 @@
   }
   function tabReports(p) {
     var rs = T("reports").filter(function (r) { return r.project_id === p.id; }).sort(by("period")).reverse();
-    return '<div class="row between"><label class="check"><input type="checkbox" data-chg="reportsIncl" data-id="' + p.id + '"' + (p.reports_included ? " checked" : "") + '> Report inclusi in questo servizio</label><button class="btn sm" data-act="newReport" data-id="' + p.id + '">+ Nuovo report</button></div>' +
+    return '<div class="row between"><label class="check"><input type="checkbox" data-chg="reportsIncl" data-id="' + p.id + '"' + (p.reports_included ? " checked" : "") + '> Report inclusi in questo servizio</label><button class="btn sm" data-act="newReport" data-id="' + p.id + '">' + ico("plus") + 'Nuovo report</button></div>' +
       (p.reports_included ? "" : '<p class="dim small">Con i report non inclusi il cliente non vede la sezione Report e statistiche nel portale.</p>') +
       (rs.length ? '<ul class="rlist">' + rs.map(function (r) { return '<li><button class="rrow" data-act="editReport" data-id="' + r.id + '"><strong>' + fmtMonth(r.period) + '</strong><span class="dim">' + esc(r.title) + " · " + (r.metrics || []).length + ' metriche</span></button><span class="badge ' + (r.published ? "ok" : "int") + '">' + (r.published ? "Pubblicato" : "Bozza") + "</span></li>"; }).join("") + "</ul>" + statsBlock(rs.slice().reverse()) : empty("Nessun report. I numeri che inserisci diventano i grafici di andamento nel portale del cliente."));
   }
@@ -482,27 +517,87 @@
   /* ------------------------------------------------------- calendario ---- */
   var DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"], KIND_LABEL = { lead: "Follow-up lead", task: "Scadenza", fase: "Fase", consegna: "Consegna", evento: "Evento", prospect: "Follow-up outreach" };
   function isoOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function viewCalendar() {
-    var c = S.ui.cal || (S.ui.cal = { ym: today().slice(0, 7), sel: today() });
-    var y = +c.ym.slice(0, 4), m = +c.ym.slice(5, 7), first = new Date(y, m - 1, 1), off = (first.getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), cells = Math.ceil((off + days) / 7) * 7;
-    var byDay = {}; agendaItems(true).forEach(function (i) { (byDay[i.date] = byDay[i.date] || []).push(i); });
-    var grid = "";
+  /* Tre viste: mese (griglia), settimana e giorno (griglia oraria). La vista
+     scelta resta salvata nel browser. "sel" e' sempre il giorno selezionato:
+     settimana e giorno si costruiscono attorno a lui. */
+  var CAL_VIEWS = [["giorno", "Giorno"], ["settimana", "Settimana"], ["mese", "Mese"]], HOUR_PX = 48;
+  function calState() {
+    if (!S.ui.cal) { var v = null; try { v = localStorage.getItem("varco-crm-cal-view"); } catch (e) { /* storage non disponibile */ } S.ui.cal = { ym: today().slice(0, 7), sel: today(), view: CAL_VIEWS.some(function (x) { return x[0] === v; }) ? v : "mese" }; }
+    return S.ui.cal;
+  }
+  function addDays(iso, n) { var d = parse(iso); d.setDate(d.getDate() + n); return isoOf(d); }
+  function weekOf(iso) { var d = parse(iso), start = addDays(iso, -((d.getDay() + 6) % 7)), out = []; for (var i = 0; i < 7; i++) out.push(addDays(start, i)); return out; }
+  function mins(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
+  function isLate(i) { return i.date < today() && i.kind !== "evento"; }
+  function calChip(i) {
+    var cls = 'cchip k-' + i.kind + (isLate(i) ? " late" : ""), txt = (i.time ? '<b class="mono">' + i.time + "</b> " : "") + esc(i.title), tip = ' title="' + esc(i.title + (i.sub ? " — " + i.sub : "")) + '"';
+    if (i.kind === "evento") return '<button class="' + cls + '" data-act="editEvent" data-id="' + i.id + '"' + tip + ">" + txt + "</button>";
+    return '<a class="' + cls + '" href="' + i.href + '"' + (i.pid ? ' data-act="goProject" data-pid="' + i.pid + '"' : "") + tip + ">" + txt + "</a>";
+  }
+  function monthGrid(c, byDay) {
+    var y = +c.ym.slice(0, 4), m = +c.ym.slice(5, 7), first = new Date(y, m - 1, 1), off = (first.getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), cells = Math.ceil((off + days) / 7) * 7, grid = "";
     for (var n = 0; n < cells; n++) {
       var d = new Date(y, m - 1, n - off + 1), iso = isoOf(d), out = d.getMonth() !== m - 1, it = byDay[iso] || [];
       grid += '<div class="day' + (out ? " out" : "") + (iso === today() ? " today" : "") + (iso === c.sel ? " sel" : "") + '" role="gridcell"><button class="daybtn" data-act="calDay" data-d="' + iso + '" aria-label="' + d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ", " + it.length + ' elementi" aria-pressed="' + (iso === c.sel) + '"><span class="num">' + d.getDate() + "</span>" +
-        it.slice(0, 3).map(function (i) { return '<span class="cchip k-' + i.kind + (i.date < today() && i.kind !== "evento" ? " late" : "") + '">' + (i.time ? '<b class="mono">' + i.time + "</b> " : "") + esc(i.title) + "</span>"; }).join("") + (it.length > 3 ? '<span class="more">+' + (it.length - 3) + " altri</span>" : "") +
+        it.slice(0, 3).map(function (i) { return '<span class="cchip k-' + i.kind + (isLate(i) ? " late" : "") + '">' + (i.time ? '<b class="mono">' + i.time + "</b> " : "") + esc(i.title) + "</span>"; }).join("") + (it.length > 3 ? '<span class="more">+' + (it.length - 3) + " altri</span>" : "") +
         (it.length ? '<span class="dots" aria-hidden="true">' + it.slice(0, 4).map(function (i) { return '<i class="k-' + i.kind + '"></i>'; }).join("") + "</span>" : "") + "</button></div>";
     }
-    var sel = byDay[c.sel] || [], label = first.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
-    return '<header class="head"><div><h1>Calendario</h1><p class="dim">Meet e appuntamenti inseriti a mano, più tutto ciò che nel CRM ha già una data.</p></div><div class="row wrap"><button class="btn ghost" data-act="ics">Esporta .ics</button><button class="btn" data-act="newEvent" data-d="' + c.sel + '">+ Nuovo evento</button></div></header>' +
-      '<div class="calwrap"><section class="card cal"><div class="cal-head"><div class="row"><button class="icon" data-act="calNav" data-v="-1" aria-label="Mese precedente">‹</button><h2>' + label.charAt(0).toUpperCase() + label.slice(1) + '</h2><button class="icon" data-act="calNav" data-v="1" aria-label="Mese successivo">›</button></div><button class="btn ghost sm" data-act="calNav" data-v="0">Oggi</button></div>' +
-      '<div class="dow" aria-hidden="true">' + DOW.map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="month" role="grid">' + grid + "</div>" +
-      '<ul class="legend">' + [["evento", "Inseriti a mano"], ["lead", "Follow-up lead"], ["prospect", "Follow-up outreach"], ["task", "Scadenze"], ["fase", "Fasi"], ["consegna", "Consegne"]].map(function (k) { return '<li><i class="k-' + k[0] + '"></i>' + k[1] + "</li>"; }).join("") + "</ul></section>" +
-      '<section class="card dayp"><div class="card-head"><h2>' + parse(c.sel).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</h2><button class="btn ghost sm" data-act="newEvent" data-d="' + c.sel + '">+ Aggiungi</button></div>' +
-      (sel.length ? '<ul class="alist">' + sel.map(agendaRow).join("") + "</ul>" : empty("Niente in programma. Clicca un giorno per vederne il dettaglio.")) + "</section></div>";
+    return '<div class="dow" aria-hidden="true">' + DOW.map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="month" role="grid">' + grid + "</div>";
   }
-  function eventForm(e, date) {
-    var isNew = !e; e = e || { date: date || today(), kind: "meet", client_visible: false };
+  /* Griglia oraria per uno o piu' giorni. In alto cio' che non ha un orario
+     (follow-up, scadenze, fasi, consegne, eventi senza ora); sotto gli eventi
+     con orario, affiancati quando si sovrappongono. Ogni ora vuota e' un
+     pulsante che apre "Nuovo evento" gia' compilato con giorno e ora. */
+  function timeGrid(days, c, byDay) {
+    var h0 = 8, h1 = 20, cols = days.map(function (iso) {
+      var it = byDay[iso] || [], timed = it.filter(function (i) { return i.time; }).map(function (i) { var st = mins(i.time), en = i.end && mins(i.end) > st ? mins(i.end) : st + 60; return { i: i, st: st, en: en }; });
+      timed.forEach(function (e) { h0 = Math.min(h0, Math.floor(e.st / 60)); h1 = Math.max(h1, Math.ceil(e.en / 60)); });
+      /* colonne affiancate dentro ogni gruppo di eventi che si toccano */
+      var group = [], gEnd = -1, lanes = [];
+      function close() { group.forEach(function (e) { e.n = lanes.length; }); group = []; lanes = []; }
+      timed.forEach(function (e) { if (e.st >= gEnd && group.length) close(); var k = lanes.findIndex(function (end) { return end <= e.st; }); if (k < 0) k = lanes.length; lanes[k] = e.en; e.k = k; group.push(e); gEnd = Math.max(gEnd, e.en); });
+      close();
+      return { iso: iso, allday: it.filter(function (i) { return !i.time; }), timed: timed };
+    });
+    h1 = Math.min(24, h1);
+    var hours = []; for (var h = h0; h < h1; h++) hours.push(h);
+    var now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    var head = cols.map(function (d) { var x = parse(d.iso); return '<button class="tg-dh' + (d.iso === today() ? " today" : "") + (d.iso === c.sel ? " sel" : "") + '" data-act="calDay" data-d="' + d.iso + '" aria-pressed="' + (d.iso === c.sel) + '" aria-label="' + x.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '"><span>' + DOW[(x.getDay() + 6) % 7] + '</span><strong class="num">' + x.getDate() + "</strong></button>"; }).join("");
+    var all = cols.map(function (d) { return '<div class="tg-cell">' + d.allday.map(calChip).join("") + "</div>"; }).join("");
+    var body = cols.map(function (d) {
+      var x = parse(d.iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+      return '<div class="tg-col' + (d.iso === today() ? " today" : "") + '">' + hours.map(function (h) { var t = String(h).padStart(2, "0") + ":00"; return '<button class="tg-slot" data-act="newEvent" data-d="' + d.iso + '" data-t="' + t + '" aria-label="Nuovo evento ' + x + " alle " + t + '"></button>'; }).join("") +
+        d.timed.map(function (e) { var top = (e.st - h0 * 60) / 60 * HOUR_PX, hgt = Math.max(22, (e.en - e.st) / 60 * HOUR_PX - 2); return '<button class="tg-ev' + (e.en - e.st < 45 ? " short" : "") + '" data-act="editEvent" data-id="' + e.i.id + '" style="top:' + top + "px;height:" + hgt + "px;left:calc(" + (100 * e.k / e.n) + "% + 2px);width:calc(" + (100 / e.n) + '% - 4px)" title="' + esc(e.i.title + (e.i.sub ? " — " + e.i.sub : "")) + '"><b class="mono">' + e.i.time + (e.i.end ? "–" + e.i.end : "") + "</b><span>" + esc(e.i.title) + "</span></button>"; }).join("") +
+        (d.iso === today() && nowMin >= h0 * 60 && nowMin < h1 * 60 ? '<i class="tg-now" style="top:' + ((nowMin - h0 * 60) / 60 * HOUR_PX) + 'px" aria-hidden="true"></i>' : "") + "</div>";
+    }).join("");
+    return '<div class="tg" style="--tg-cols:' + cols.length + '"><div class="tg-row tg-head"><span class="tg-gut"></span>' + head + '</div><div class="tg-row tg-all"><span class="tg-gut">Senza orario</span>' + all + '</div>' +
+      '<div class="tg-row tg-body" style="--tg-h:' + HOUR_PX + 'px"><div class="tg-gut tg-hours" aria-hidden="true">' + hours.map(function (h) { return "<span>" + String(h).padStart(2, "0") + ":00</span>"; }).join("") + "</div>" + body + "</div></div>";
+  }
+  /* Su schermi stretti sette colonne orarie non si leggono: la settimana
+     diventa un elenco giorno per giorno. */
+  function weekList(days, c, byDay) {
+    return '<div class="wlist">' + days.map(function (iso) { var it = byDay[iso] || [], x = parse(iso); return '<section class="wday' + (iso === today() ? " today" : "") + '"><button class="wday-h" data-act="calDay" data-d="' + iso + '" data-view="giorno"><strong>' + x.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "short" }) + '</strong><span class="dim">' + (it.length ? it.length + (it.length === 1 ? " elemento" : " elementi") : "libero") + "</span></button>" + (it.length ? '<ul class="alist">' + it.map(agendaRow).join("") + "</ul>" : "") + "</section>"; }).join("") + "</div>";
+  }
+  function viewCalendar() {
+    var c = calState(), narrow = window.matchMedia("(max-width:700px)").matches;
+    var byDay = {}; agendaItems(true).forEach(function (i) { (byDay[i.date] = byDay[i.date] || []).push(i); });
+    var week = weekOf(c.sel), selD = parse(c.sel), title, main, unit = c.view === "mese" ? "Mese" : c.view === "settimana" ? "Settimana" : "Giorno";
+    if (c.view === "mese") { title = fmtMonth(c.ym + "-01"); main = monthGrid(c, byDay); }
+    else if (c.view === "settimana") {
+      var a = parse(week[0]), z = parse(week[6]);
+      title = a.getDate() + (a.getMonth() !== z.getMonth() ? " " + a.toLocaleDateString("it-IT", { month: "short" }) : "") + " – " + z.getDate() + " " + z.toLocaleDateString("it-IT", { month: "short", year: "numeric" });
+      main = narrow ? weekList(week, c, byDay) : timeGrid(week, c, byDay);
+    } else { title = selD.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); title = title.charAt(0).toUpperCase() + title.slice(1); main = timeGrid([c.sel], c, byDay); }
+    var sel = byDay[c.sel] || [], side = !(c.view === "settimana" && narrow);
+    return '<header class="head"><div><h1>Calendario</h1><p class="dim">Meet e appuntamenti inseriti a mano, più tutto ciò che nel CRM ha già una data.</p></div><div class="row wrap"><button class="btn ghost" data-act="ics">' + ico("download") + 'Esporta .ics</button><button class="btn" data-act="newEvent" data-d="' + c.sel + '">' + ico("plus") + "Nuovo evento</button></div></header>" +
+      '<div class="calwrap' + (side ? "" : " solo") + '"><section class="card cal"><div class="cal-head"><div class="row"><button class="icon" data-act="calNav" data-v="-1" aria-label="' + unit + ' precedente">' + ico("left") + '</button><button class="icon" data-act="calNav" data-v="1" aria-label="' + unit + ' successivo">' + ico("right") + '</button><h2 aria-live="polite">' + title + '</h2></div><div class="row"><button class="btn ghost sm" data-act="calNav" data-v="0">Oggi</button>' +
+      '<div class="seg" role="group" aria-label="Vista del calendario">' + CAL_VIEWS.map(function (v) { return '<button data-act="calView" data-v="' + v[0] + '" aria-pressed="' + (c.view === v[0]) + '">' + v[1] + "</button>"; }).join("") + "</div></div></div>" + main +
+      '<ul class="legend">' + [["evento", "Inseriti a mano"], ["lead", "Follow-up lead"], ["prospect", "Follow-up outreach"], ["task", "Scadenze"], ["fase", "Fasi"], ["consegna", "Consegne"]].map(function (k) { return '<li><i class="k-' + k[0] + '"></i>' + k[1] + "</li>"; }).join("") + "</ul></section>" +
+      (side ? '<section class="card dayp"><div class="card-head"><h2>' + selD.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</h2><button class="btn ghost sm" data-act="newEvent" data-d="' + c.sel + '">' + ico("plus") + "Aggiungi</button></div>" +
+      (sel.length ? '<ul class="alist">' + sel.map(agendaRow).join("") + "</ul>" : empty("Niente in programma per questo giorno.")) + "</section>" : "") + "</div>";
+  }
+  function eventForm(e, date, time) {
+    var isNew = !e; e = e || { date: date || today(), kind: "meet", client_visible: false, time: time || "", end_time: time ? String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, "0") + time.slice(2) : "" };
     var link = e.client_id ? "c:" + e.client_id : e.lead_id ? "l:" + e.lead_id : "";
     return simpleForm(isNew ? "Nuovo evento" : "Modifica evento", "calEvent", e.id, field("Titolo *", input("title", e.title, 'required placeholder="Es. Call con il cliente, consegna bozza…"')) +
       '<div class="g2">' + field("Tipo", '<select name="kind">' + CRM.EVENT_TYPES.map(function (k) { return opt(k[0], k[1], e.kind); }).join("") + "</select>") + field("Giorno *", input("date", e.date, 'type="date" required')) + field("Dalle", input("time", hm(e.time), 'type="time"')) + field("Alle", input("end_time", hm(e.end_time), 'type="time"')) + "</div>" +
@@ -629,11 +724,11 @@
   }
   function bookPick(key, v) { var b = S.ui.book, ta = dlg.querySelector("[name=note]"); if (ta) b.note = ta.value; b[key] = v; if (key === "date") b.time = ""; drawModal(); }
   function clientShell() {
-    return '<div class="portal"><header class="p-head"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"><div class="row"><button class="link" data-act="myPw">Cambia password</button><button class="link" data-act="logout">Esci</button></div></header>' +
+    return '<div class="portal"><header class="p-head"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"><div class="row"><button class="btn ghost sm" data-act="myPw">' + ico("key") + '<span class="hide-s">Cambia password</span></button><button class="btn ghost sm" data-act="logout">' + ico("logout") + '<span class="hide-s">Esci</span></button></div></header>' +
       (store.mode === "demo" ? '<div class="demo-bar">Modalità demo — così vede il portale un cliente.</div>' : "") + '<main class="p-main">' + portal(S.me.client_id, false) + "</main></div>";
   }
   function viewPreview(cid) {
-    return '<div class="preview-bar"><a class="back" href="#/clienti/' + cid + '">← Torna alla scheda</a><span>Anteprima: è quello che vede il cliente (note interne e bozze escluse).</span></div><div class="portal embedded"><div class="p-main">' + portal(cid, true) + "</div></div>";
+    return '<div class="preview-bar"><a class="back" href="#/clienti/' + cid + '">' + ico("back") + 'Torna alla scheda</a><span>Anteprima: è quello che vede il cliente (note interne e bozze escluse).</span></div><div class="portal embedded"><div class="p-main">' + portal(cid, true) + "</div></div>";
   }
 
   /* ----------------------------------------------------------- azioni ---- */
@@ -715,9 +810,16 @@
     pDiscard: function (d) { var r = window.prompt("Perché lo scartiamo? (facoltativo)", ""); if (r === null) return; run(function () { return setProspect(d.id, { status: "scartato", discard_reason: r.trim(), followup_due: null }); }); },
     delProspect: function (d) { confirmDo("Eliminare questo prospect?", async function () { closeModal(); await del("prospects", d.id); }); },
     agenda: function (d) { S.ui.agenda = d.v; render(); },
-    calDay: function (d) { S.ui.cal.sel = d.d; S.ui.cal.ym = d.d.slice(0, 7); render(); },
-    calNav: function (d) { var c = S.ui.cal; if (d.v === "0") { c.ym = today().slice(0, 7); c.sel = today(); } else { var x = new Date(+c.ym.slice(0, 4), +c.ym.slice(5, 7) - 1 + (+d.v), 1); c.ym = isoOf(x).slice(0, 7); } render(); },
-    newEvent: function (d) { openModal(function () { return eventForm(null, d.d); }); },
+    calDay: function (d) { var c = calState(); c.sel = d.d; c.ym = d.d.slice(0, 7); if (d.view) A.calView({ v: d.view }); else render(); },
+    calView: function (d) { var c = calState(); c.view = d.v; c.ym = c.sel.slice(0, 7); try { localStorage.setItem("varco-crm-cal-view", d.v); } catch (e) { /* storage non disponibile */ } render(); },
+    calNav: function (d) {
+      var c = calState();
+      if (d.v === "0") c.sel = today();
+      else if (c.view === "mese") { var x = new Date(+c.ym.slice(0, 4), +c.ym.slice(5, 7) - 1 + (+d.v), 1); c.ym = isoOf(x).slice(0, 7); render(); return; }
+      else c.sel = addDays(c.sel, (c.view === "settimana" ? 7 : 1) * (+d.v));
+      c.ym = c.sel.slice(0, 7); render();
+    },
+    newEvent: function (d) { openModal(function () { return eventForm(null, d.d, d.t); }); },
     editEvent: function (d) { openModal(function () { var e = get("calendar_events", d.id); return e ? eventForm(e) : "<p>Evento non trovato.</p>"; }); },
     delEvent: function (d) { confirmDo("Eliminare questo evento?", async function () { var e = get("calendar_events", d.id); closeModal(); if (e && e.google_event_id) { try { await store.googleDelete(e.google_event_id); } catch (x) { toast("Eliminato dal CRM, ma non da Google Calendar: " + x.message, true); } } await del("calendar_events", d.id); }); },
     ics: exportIcs,
