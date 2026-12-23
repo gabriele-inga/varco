@@ -222,7 +222,10 @@ function ready(){var f=d.fonts&&d.fonts.ready?d.fonts.ready:null;var go=function
     </div>
   </div>
 </footer>
-<script src="js/main.js"></script>
+<!-- ?v=: js/ viene servito con cache di 30 giorni. Senza cambiare l'URL, chi
+     ha in cache il main.js precedente invia il modulo in multipart, che
+     api/contatto rifiuta con 415. Cambia il valore quando cambi l'invio. -->
+<script src="js/main.js?v=20261223"></script>
 <script src="js/chat.js" defer></script>
 </body>
 </html>
