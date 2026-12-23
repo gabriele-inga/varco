@@ -2,3 +2,6 @@ hosting-php/config.php
 varco-config.php
 .DS_Store
 Thumbs.db
+
+# Video su misura per i prospect: file di lavoro, mai nel repository ne' sul sito.
+video-prospect/

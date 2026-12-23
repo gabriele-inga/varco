@@ -204,6 +204,8 @@ js/main.js                Menu, FAQ, reveal, palco video, invio modulo
 js/chat.js                Widget assistente
 api/                      Proxy PHP del chatbot (richiede PHP con cURL)
 tools/                    check.mjs e go-live.mjs (non vanno caricati online)
+                          prospect-video.mjs: video su misura per un prospect
+                          (istruzioni in prompts/prospect-video.md)
 .htaccess                 404, intestazioni di sicurezza, cache, blocco dei
                           file che non devono essere serviti
 assets/                   Logo, favicon, illustrazioni, video, poster

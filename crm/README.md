@@ -19,7 +19,9 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
   sul canale giusto, ma **l'invio lo fa sempre una persona**; "Segna come inviato"
   mette il follow-up in calendario a 5 giorni; "Ha risposto" crea il lead.
   "Importa" carica la lista preparata dall'agente di ricerca
-  (`prompts/prospect-ricerca.md`).
+  (`prompts/prospect-ricerca.md`). "Copia scheda per il video" passa i dati
+  all'agente che prepara il video su misura (`prompts/prospect-video.md`,
+  `tools/prospect-video.mjs`).
 - **Lead** — funnel a colonne sul metodo Varco (Nuovo → Contattato → Audit fissato →
   Audit fatto → Preventivo inviato → Trattativa → Vinto / Perso), da trascinare.
   Ogni lead ha fonte (**Ads**, **PR**, **Organico**), canale (piattaforma, tipo di

@@ -31,3 +31,6 @@ varco-config.example.php
 # NOTA: robots.txt, sitemap.xml e llms.txt NON vanno qui. Sono tre file
 # scritti apposta per essere letti dai crawler: escluderli significa
 # spegnere esattamente cio' che si voleva accendere.
+
+# Video su misura per i prospect: file di lavoro, mai nel repository ne' sul sito.
+video-prospect/
