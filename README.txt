@@ -278,12 +278,21 @@ casi-studio/              NASCOSTI dal 28/08/2026 — nomi e numeri inventati.
                           stessi clienti. Per rimetterli in linea: cercare
                           CASI-STUDIO-NASCOSTO in tutto il progetto.
 legal/                    Privacy, Cookie, Termini
+crm/                      Area riservata su /crm: CRM interno (lead, clienti,
+                          scadenze, statistiche) e portale clienti. Gira in
+                          modalita' demo finche' crm/js/config.js e' vuoto.
+                          Istruzioni per attivarlo: crm/README.md
+supabase/schema.sql       Database del CRM (tabelle e permessi). Non va online.
+api/crm-users.js          Funzione Vercel che crea gli accessi del CRM.
+api/crm-calendar.js       Funzione Vercel: prenotazioni dei clienti e Google Calendar.
 css/style.css             Foglio di stile unico
 js/main.js                Menu, FAQ, reveal, palco video, invio modulo
 js/chat.js                Widget assistente
 api/                      Funzioni Vercel: chat.js (proxy del chatbot) e
                           contatto.js (modulo di contatto -> bot Telegram)
 tools/                    check.mjs e go-live.mjs (non vanno caricati online)
+                          prospect-video.mjs: video su misura per un prospect
+                          (istruzioni in prompts/prospect-video.md)
 .htaccess                 404, intestazioni di sicurezza, cache, blocco dei
                           file che non devono essere serviti
 assets/                   Logo, favicon, illustrazioni, video, poster

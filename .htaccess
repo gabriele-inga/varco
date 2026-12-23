@@ -89,6 +89,20 @@ ErrorDocument 404 /404.html
   </IfModule>
 </FilesMatch>
 
+# Area riservata /crm (CRM interno + portale clienti). Parla con il database
+# Supabase, quindi connect-src si apre a *.supabase.co SOLO qui; in cambio la
+# policy e' piu' stretta del resto del sito: niente script inline e nessun
+# incorporamento in iframe. Stessa regola in vercel.json ("/crm(.*)").
+# NOTA: la gestione degli accessi (api/crm-users.js) e' una funzione Vercel.
+# Su un hosting solo-Apache il CRM si apre ma non puo' creare utenti.
+<If "%{REQUEST_URI} =~ m#^/crm#">
+  <IfModule mod_headers.c>
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    Header always set X-Frame-Options "DENY"
+    Header always set X-Robots-Tag "noindex, nofollow"
+  </IfModule>
+</If>
+
 # ---- URL puliti --------------------------------------------------------
 # Parita' con vercel.json (cleanUrls: true): i link interni del sito non
 # hanno piu' l'estensione .html. Su Apache serve questo mod_rewrite perche',
