@@ -58,7 +58,9 @@
     pr: { label: "PR", detail: "Chi ce l'ha presentato / dove",
       channels: [["passaparola", "Passaparola"], ["network", "Network"], ["evento", "Evento"], ["partner", "Partner"]] },
     organico: { label: "Organico", detail: "Post, newsletter o pagina",
-      channels: [["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"], ["email", "Email"], ["sito", "Sito / ricerca Google"], ["altro", "Altro"]] }
+      channels: [["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"], ["email", "Email"], ["sito", "Sito / ricerca Google"], ["altro", "Altro"]] },
+    sito: { label: "Sito", detail: "Pagina o modulo",
+      channels: [["modulo-contatti", "Modulo contatti"], ["chatbot", "Chatbot"], ["altro", "Altro"]] }
   };
 
   CRM.EVENT_KINDS = [["nota", "Nota"], ["chiamata", "Chiamata"], ["email", "Email"], ["messaggio", "Messaggio"], ["incontro", "Incontro"]];

@@ -45,7 +45,7 @@ create table if not exists public.leads (
   company           text not null default '',
   email             text not null default '',
   phone             text not null default '',
-  source            text not null check (source in ('ads', 'pr', 'organico')),
+  source            text not null check (source in ('ads', 'pr', 'organico', 'sito')),
   channel           text not null default '',
   source_detail     text not null default '',
   services          text[] not null default '{}',
@@ -60,6 +60,11 @@ create table if not exists public.leads (
   notes             text not null default '',
   client_id         uuid references public.clients (id) on delete set null
 );
+
+-- Fonte "sito": i lead che arrivano dal modulo di contatto (api/contatto.js).
+-- Su un database creato prima il vincolo va rifatto, da qui il drop.
+alter table public.leads drop constraint if exists leads_source_check;
+alter table public.leads add constraint leads_source_check check (source in ('ads', 'pr', 'organico', 'sito'));
 
 create table if not exists public.lead_events (
   id          uuid primary key default gen_random_uuid(),

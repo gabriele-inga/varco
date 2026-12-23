@@ -28,6 +28,8 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
   passaparola, quale social o email), dettaglio (campagna, chi l'ha presentato, quale
   post), servizi di interesse, valore stimato, prossimo passo con data e cronologia
   di chiamate, email, incontri e cambi di fase. Motivo obbligatorio quando si perde.
+  Fonti: Ads, PR, Organico e **Sito**: quest'ultima è quella dei lead che
+  arrivano da soli dal modulo di contatto del sito (`api/contatto.js`).
 - **Converti in cliente** — crea la scheda cliente e un progetto per ogni servizio
   venduto, con le fasi tipiche di quel servizio già pronte.
 - **Clienti** — filtrabili per servizio. Per ogni progetto: fasi con stato e data,
