@@ -119,7 +119,7 @@
   var dlg = document.createElement("dialog"); dlg.id = "modal"; document.body.appendChild(dlg);
   /* L'evento close arriva in ritardo: se nel frattempo e' stato aperto un
      altro pannello (salva lead -> riapri la scheda) non va azzerato. */
-  function leaveLead() { if (/^#\/lead\/.+/.test(location.hash)) history.replaceState(null, "", "#/lead"); }
+  function leaveLead() { var m = /^#\/(lead|prospect)\/.+/.exec(location.hash); if (m) history.replaceState(null, "", "#/" + m[1]); }
   dlg.addEventListener("close", function () { if (dlg.open) return; S.modal = null; dlg.innerHTML = ""; leaveLead(); });
   dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
   function openModal(fn, cls) { S.modal = { fn: fn, cls: cls || "" }; drawModal(); if (!dlg.open) dlg.showModal(); }
@@ -130,7 +130,7 @@
 
   /* ----------------------------------------------------------- router ---- */
   function route() { return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean); }
-  window.addEventListener("hashchange", function () { if (S.modal && route()[0] !== "lead") closeModal(); render(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", function () { if (S.modal && route()[0] !== "lead" && route()[0] !== "prospect") closeModal(); render(); window.scrollTo(0, 0); });
 
   function render() {
     if (!S.me) { app.innerHTML = viewLogin(); return; }
@@ -138,6 +138,7 @@
     if (S.me.role !== "staff") { app.innerHTML = '<div class="login"><div class="login-card"><h1>Accesso in attesa</h1><p class="dim">Il tuo account esiste ma non è ancora stato abilitato. Scrivi al tuo referente Varco.</p><button class="btn ghost" data-act="logout">Esci</button></div></div>'; return; }
     var r = route(), page = r[0] || "panoramica", body;
     if (page === "lead") body = viewLeads();
+    else if (page === "prospect") body = viewProspects();
     else if (page === "clienti" && r[1]) body = viewClient(r[1]);
     else if (page === "clienti") body = viewClients();
     else if (page === "scadenze") body = viewAgenda();
@@ -146,13 +147,14 @@
     else if (page === "impostazioni") body = viewSettings();
     else if (page === "anteprima" && r[1]) body = viewPreview(r[1]);
     else { page = "panoramica"; body = viewDashboard(); }
-    var nav = [["panoramica", "Panoramica"], ["lead", "Lead"], ["clienti", "Clienti"], ["scadenze", "Scadenze"], ["calendario", "Calendario"], ["statistiche", "Statistiche"], ["impostazioni", "Impostazioni"]];
+    var nav = [["panoramica", "Panoramica"], ["prospect", "Prospect"], ["lead", "Lead"], ["clienti", "Clienti"], ["scadenze", "Scadenze"], ["calendario", "Calendario"], ["statistiche", "Statistiche"], ["impostazioni", "Impostazioni"]];
     var late = agendaItems().filter(function (i) { return i.date <= today() && i.kind !== "evento"; }).length;
     app.innerHTML = '<div class="shell"><aside class="side"><a class="logo" href="#/"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"></a><nav aria-label="Sezioni">' +
       nav.map(function (n) { return '<a href="#/' + n[0] + '"' + (page === n[0] || (page === "anteprima" && n[0] === "clienti") ? ' aria-current="page"' : "") + ">" + n[1] + (n[0] === "scadenze" && late ? '<span class="count">' + late + "</span>" : "") + "</a>"; }).join("") +
       '</nav><div class="side-foot"><span>' + esc(S.me.full_name || S.me.email) + '</span><button class="link" data-act="logout">Esci</button></div></aside><main class="main">' +
       (store.mode === "demo" ? '<div class="demo-bar">Modalità demo — i dati restano solo in questo browser. <a href="#/impostazioni">Come attivarlo davvero</a></div>' : "") + body + "</main></div>";
     if (page === "lead" && r[1] && get("leads", r[1]) && !S.modal) openLead(r[1]);
+    if (page === "prospect" && r[1] && get("prospects", r[1]) && !S.modal) openProspect(r[1]);
   }
 
   /* ------------------------------------------------------------ login ---- */
@@ -175,6 +177,7 @@
   function agendaItems(all) {
     var out = [];
     T("calendar_events").forEach(function (e) { if (all || e.date >= today()) out.push({ date: e.date, time: hm(e.time), end: hm(e.end_time), kind: "evento", id: e.id, title: e.title, sub: eventSub(e), link: e.link, notes: e.notes }); });
+    T("prospects").forEach(function (p) { if (p.status === "inviato" && p.followup_due) out.push({ date: p.followup_due, kind: "prospect", title: "Follow-up outreach", sub: p.company, href: "#/prospect/" + p.id }); });
     T("leads").forEach(function (l) { if (isOpen(l) && l.next_action_date) out.push({ date: l.next_action_date, kind: "lead", title: l.next_action || "Follow-up", sub: l.name + (l.company ? " · " + l.company : ""), href: "#/lead/" + l.id }); });
     T("projects").forEach(function (p) {
       if (p.status !== "attivo") return;
@@ -191,7 +194,7 @@
     return '<li class="arow' + (late ? " late" : "") + '">' +
       (i.kind === "task" ? '<input type="checkbox" data-chg="taskDone" data-id="' + i.id + '" aria-label="Segna come fatta">' : '<span class="dot k-' + i.kind + '"></span>') +
       '<a href="' + i.href + '"' + (i.kind === "task" || i.kind === "fase" || i.kind === "consegna" ? ' data-act="goProject" data-pid="' + i.pid + '"' : "") + '><strong>' + esc(i.title) + '</strong><span class="dim">' + esc(i.sub) + "</span></a>" +
-      (i.side === "cliente" ? '<span class="badge soft">Attesa dal cliente</span>' : i.kind === "lead" ? '<span class="badge soft">Lead</span>' : "") +
+      (i.side === "cliente" ? '<span class="badge soft">Attesa dal cliente</span>' : i.kind === "lead" ? '<span class="badge soft">Lead</span>' : i.kind === "prospect" ? '<span class="badge soft">Prospect</span>' : "") +
       '<time class="mono' + (late ? " bad" : "") + '">' + fmtDate(i.date) + " · " + rel(i.date) + "</time></li>";
   }
 
@@ -293,6 +296,90 @@
   }
 
   /* ---------------------------------------------------------- clienti ---- */
+  /* --------------------------------------------------------- prospect ---- */
+  function pStage(id) { var x = CRM.PROSPECT_STAGES.find(function (s) { return s[0] === id; }); return x ? x[1] : id; }
+  function outLabel(id) { var x = CRM.OUT_CHANNELS.find(function (s) { return s[0] === id; }); return x ? x[1] : id; }
+  function handle(v) { return String(v || "").trim().replace(/^https?:\/\/(www\.|m\.)?(instagram|facebook|linkedin)\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, ""); }
+  function siteUrl(v) { v = String(v || "").trim(); return !v ? "" : /^https?:\/\//i.test(v) ? v : "https://" + v; }
+  /* Il link apre il canale gia' puntato sul destinatario, col testo quando il
+     canale lo consente. Non spedisce niente: premere invio resta a una persona. */
+  function channelLink(p, text) {
+    var e = encodeURIComponent, h;
+    switch (p.channel) {
+      case "email": return p.email ? "mailto:" + e(p.email).replace(/%40/g, "@") + "?subject=" + e("Un video per " + p.company) + "&body=" + e(text) : "";
+      case "instagram": h = handle(p.instagram); return h ? "https://ig.me/m/" + e(h) : "";
+      case "facebook": h = handle(p.facebook); return h ? "https://m.me/" + e(h) : "";
+      case "linkedin": return /^https:\/\//i.test(p.linkedin || "") ? p.linkedin : handle(p.linkedin) ? "https://www.linkedin.com/company/" + e(handle(p.linkedin)) : "";
+      case "whatsapp": h = String(p.phone || "").replace(/[^\d]/g, ""); return h ? "https://wa.me/" + h + "?text=" + e(text) : "";
+      case "telefono": return p.phone ? "tel:" + String(p.phone).replace(/[^\d+]/g, "") : "";
+    }
+    return "";
+  }
+  function fullText(p, which) { var t = which === "followup" ? p.followup_message : p.message; return (t || "") + (which !== "followup" && p.video_url && (t || "").indexOf(p.video_url) < 0 ? "\n\n" + p.video_url : ""); }
+  function prospectMatch(p) {
+    var u = S.ui;
+    if (u.pStatus && p.status !== u.pStatus) return false;
+    if (u.pService && (p.services || []).indexOf(u.pService) < 0) return false;
+    if (u.pq && (p.company + " " + p.sector + " " + p.city + " " + p.contact_name).toLowerCase().indexOf(u.pq.toLowerCase()) < 0) return false;
+    return true;
+  }
+  function prospectRows() {
+    var order = CRM.PROSPECT_STAGES.map(function (s) { return s[0]; }), list = T("prospects").filter(prospectMatch).sort(function (a, b) { return order.indexOf(a.status) - order.indexOf(b.status) || a.company.localeCompare(b.company); });
+    if (!T("prospects").length) return empty('Ancora nessun prospect. Aggiungine uno a mano o importa la lista preparata dall\'agente di ricerca con "Importa".');
+    if (!list.length) return empty("Nessun prospect corrisponde ai filtri.");
+    return '<div class="tablewrap"><table class="table"><thead><tr><th>Azienda</th><th>Servizi</th><th>Canale</th><th>Video</th><th>Stato</th><th>Follow-up</th></tr></thead><tbody>' + list.map(function (p) {
+      var late = p.status === "inviato" && p.followup_due && p.followup_due <= today();
+      return '<tr tabindex="0" data-act="openProspect" data-id="' + p.id + '"><td><strong>' + esc(p.company) + '</strong><div class="dim">' + esc([p.sector, p.city].filter(Boolean).join(" · ")) + "</div></td><td>" + (p.services || []).map(function (x) { return '<span class="chip">' + esc(svc(x).label) + "</span>"; }).join(" ") + "</td><td>" + esc(outLabel(p.channel)) + "</td><td>" + (p.video_url ? "Sì" : '<span class="dim">—</span>') + '</td><td><span class="badge ps-' + esc(p.status) + '">' + esc(pStage(p.status)) + '</span></td><td class="mono' + (late ? " bad" : "") + '">' + (p.status === "inviato" && p.followup_due ? fmtDate(p.followup_due) + " · " + rel(p.followup_due) : "") + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  }
+  function viewProspects() {
+    var u = S.ui, all = T("prospects"), n = function (st) { return all.filter(function (p) { return p.status === st; }).length; };
+    var sent = all.filter(function (p) { return p.sent_at; }).length, due = all.filter(function (p) { return p.status === "inviato" && p.followup_due && p.followup_due <= today(); }).length;
+    function kpi(label, value, sub, st) { return '<button class="kpi" data-act="pStatus" data-v="' + st + '"><span class="label">' + label + "</span><strong>" + value + '</strong><span class="dim">' + sub + "</span></button>"; }
+    return '<header class="head"><div><h1>Prospect</h1><p class="dim">Aziende da contattare con un video su misura. Il CRM prepara messaggio e canale: l\'invio lo fa sempre una persona, dal proprio account.</p></div><div class="row wrap"><button class="btn ghost" data-act="pImport">Importa</button><button class="btn" data-act="newProspect">+ Nuovo prospect</button></div></header>' +
+      '<div class="kpis">' + kpi("Da rivedere", n("revisione"), "video e messaggio da approvare", "revisione") + kpi("Pronti da inviare", n("pronto"), "approvati, in attesa di invio", "pronto") + kpi("Follow-up da fare", due, "inviati, senza risposta", "inviato") + kpi("Risposte", n("risposta"), sent ? Math.round(100 * n("risposta") / sent) + "% dei " + sent + " inviati" : "ancora nessun invio", "risposta") + "</div>" +
+      '<div class="toolbar"><input type="search" placeholder="Cerca azienda, settore, città…" value="' + esc(u.pq || "") + '" data-inp="pq" aria-label="Cerca prospect">' +
+      '<select data-chg="pStatusSel" aria-label="Filtra per stato">' + opt("", "Tutti gli stati", u.pStatus || "") + CRM.PROSPECT_STAGES.map(function (s) { return opt(s[0], s[1] + " (" + n(s[0]) + ")", u.pStatus || ""); }).join("") + "</select>" +
+      '<select data-chg="pService" aria-label="Filtra per servizio">' + opt("", "Tutti i servizi", u.pService || "") + CRM.SERVICES.map(function (x) { return opt(x.id, x.label, u.pService || ""); }).join("") + '</select></div><div id="prospectBody">' + prospectRows() + "</div>";
+  }
+  function openProspect(id) { openModal(function () { return prospectDetail(id); }, "drawer"); if (route()[1] !== id) history.replaceState(null, "", "#/prospect/" + id); }
+  function prospectDetail(id) {
+    var p = get("prospects", id); if (!p) return "<p>Prospect non trovato.</p>";
+    var site = siteUrl(p.website), st = p.status, canSend = st === "pronto" || st === "inviato" || st === "followup";
+    var which = st === "inviato" ? "followup" : "message", link = channelLink(p, fullText(p, which)), lead = p.lead_id && get("leads", p.lead_id);
+    var contacts = [p.contact_name, p.email, p.phone, p.instagram && "IG " + p.instagram, p.facebook && "FB " + p.facebook, p.linkedin && "LinkedIn"].filter(Boolean).map(esc).join(" · ");
+    var sendBox = "";
+    if (canSend) {
+      sendBox = '<section class="sendbox"><h3>' + (st === "pronto" ? "Invio" : st === "inviato" ? "Follow-up" : "Dopo il follow-up") + "</h3>" +
+        (st === "pronto" ? '<p class="dim small">Copia il testo, apri il canale e invia tu. Poi segna come inviato: il follow-up entra da solo nel calendario.</p>' : st === "inviato" ? '<p class="small">Inviato il ' + fmtDate(p.sent_at) + '. Follow-up previsto per il <input type="date" class="inl" value="' + esc(p.followup_due || "") + '" data-chg="pDue" data-id="' + id + '" aria-label="Data del follow-up"></p>' : '<p class="small">Follow-up inviato il ' + fmtDate(p.followup_sent_at) + ". Se non risponde, resta la telefonata.</p>") +
+        '<div class="row wrap">' + (st !== "followup" ? '<button class="btn ghost sm" data-act="pCopy" data-id="' + id + '" data-which="' + which + '">Copia ' + (which === "followup" ? "il follow-up" : "il messaggio") + "</button>" + (link ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(link) + '">Apri ' + esc(outLabel(p.channel)) + "</a>" : '<span class="dim small">Manca il recapito per ' + esc(outLabel(p.channel)) + ": aggiungilo da Modifica.</span>") : (p.phone ? '<a class="btn ghost sm" href="tel:' + esc(String(p.phone).replace(/[^\d+]/g, "")) + '">Chiama</a>' : "")) +
+        (st === "pronto" ? '<button class="btn sm" data-act="pSent" data-id="' + id + '">Segna come inviato</button>' : st === "inviato" ? '<button class="btn sm" data-act="pFollowSent" data-id="' + id + '">Segna follow-up inviato</button>' : "") +
+        (st !== "pronto" ? '<button class="btn sm" data-act="pReplied" data-id="' + id + '">Ha risposto → crea lead</button>' : "") + "</div></section>";
+    }
+    return '<header class="d-head"><h2>' + esc(p.company) + '</h2><p class="dim">' + esc([p.sector, p.city].filter(Boolean).join(" · ")) + "</p>" + (contacts ? '<p class="small">' + contacts + "</p>" : "") +
+      '<div class="row wrap">' + (site ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(site) + '">Apri il sito</a>' : "") + (p.video_url && /^https?:\/\//.test(p.video_url) ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(p.video_url) + '">Guarda il video</a>' : "") + '<button class="btn ghost sm" data-act="editProspect" data-id="' + id + '">Modifica</button></div></header>' +
+      '<section><h3>Stato</h3><div class="steps">' + CRM.PROSPECT_STAGES.map(function (x) { return '<button data-act="pStage" data-id="' + id + '" data-to="' + x[0] + '" class="' + (x[0] === st ? "on s-" + (st === "risposta" ? "vinto" : st === "scartato" ? "perso" : st) : "") + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+      (lead ? '<a class="btn sm" href="#/lead/' + lead.id + '">Apri il lead</a>' : "") + (st === "scartato" && p.discard_reason ? '<p class="dim small">Motivo: ' + esc(p.discard_reason) + "</p>" : "") + "</section>" + sendBox +
+      '<section><h3>Cosa abbiamo trovato</h3>' + (p.research ? '<p class="pre">' + esc(p.research) + "</p>" : '<p class="dim small">Nessuna ricerca ancora.</p>') + (p.angle ? '<p class="angle"><span class="label">Aggancio</span>' + esc(p.angle) + "</p>" : "") +
+      '<div class="tags">' + (p.services || []).map(function (x) { return '<span class="chip">' + esc(svc(x).label) + "</span>"; }).join("") + "</div>" + (p.video_url ? "" : '<p class="dim small sp">Nessun video collegato: incolla il link da Modifica.</p>') + "</section>" +
+      '<section><h3>Messaggio</h3><form class="form tight" data-form="pMsg" data-id="' + id + '">' + field("Primo messaggio — via " + esc(outLabel(p.channel)), '<textarea name="message" rows="7" placeholder="Il testo che accompagna il video.">' + esc(p.message) + "</textarea>") + field("Follow-up (qualcosa di nuovo, solo per loro)", '<textarea name="followup_message" rows="4">' + esc(p.followup_message) + "</textarea>") +
+      '<div class="actions"><button class="btn ghost sm" name="go" value="save">Salva</button>' + (st === "trovato" ? '<button class="btn sm" name="go" value="review">Salva e manda in revisione</button>' : st === "revisione" ? '<button class="btn sm" name="go" value="approve">Approva</button>' : "") + "</div></form></section>" +
+      (p.notes ? "<section><h3>Note</h3><p class=\"pre\">" + esc(p.notes) + "</p></section>" : "") +
+      '<footer class="d-foot row between">' + (st !== "scartato" && st !== "risposta" ? '<button class="link" data-act="pDiscard" data-id="' + id + '">Scarta</button>' : "<span></span>") + '<button class="link bad" data-act="delProspect" data-id="' + id + '">Elimina</button></footer>';
+  }
+  function prospectForm(p) {
+    p = p || { channel: "email", services: [] };
+    return simpleForm(p.id ? "Modifica prospect" : "Nuovo prospect", "prospect", p.id, '<div class="g2">' + field("Azienda *", input("company", p.company, "required")) + field("Sito", input("website", p.website, 'placeholder="esempio.it"')) + field("Settore", input("sector", p.sector)) + field("Città", input("city", p.city)) + field("Referente", input("contact_name", p.contact_name)) + field("Telefono", input("phone", p.phone, 'type="tel"')) + field("Email", input("email", p.email, 'type="email"')) + field("Instagram", input("instagram", p.instagram, 'placeholder="@profilo"')) + field("Facebook", input("facebook", p.facebook, 'placeholder="nome della pagina"')) + field("LinkedIn", input("linkedin", p.linkedin, 'placeholder="https://www.linkedin.com/company/…"')) + "</div>" +
+      '<fieldset><legend>Servizi che potrebbero servirgli</legend><div class="checks">' + CRM.SERVICES.map(function (x) { return '<label><input type="checkbox" name="services" value="' + x.id + '"' + ((p.services || []).indexOf(x.id) >= 0 ? " checked" : "") + "><span>" + x.label + "</span></label>"; }).join("") + "</div></fieldset>" +
+      '<div class="g2">' + field("Canale per contattarli", '<select name="channel">' + CRM.OUT_CHANNELS.map(function (c) { return opt(c[0], c[1], p.channel); }).join("") + "</select>") + field("Link al video", input("video_url", p.video_url, 'type="url" placeholder="https://"')) + "</div>" +
+      field("Cosa abbiamo trovato", '<textarea name="research" rows="4">' + esc(p.research) + "</textarea>") + field("Aggancio: perché proprio loro", input("angle", p.angle)) + field("Note interne", '<textarea name="notes" rows="2">' + esc(p.notes) + "</textarea>"));
+  }
+  function importForm() {
+    return simpleForm("Importa prospect", "pImport", "", '<p class="dim">Incolla qui la lista prodotta dall\'agente di ricerca (formato JSON, descritto in <code>prompts/prospect-ricerca.md</code>) oppure scegli il file. Le aziende già presenti vengono saltate.</p>' + filePick("Scegli un file .json", 'data-chg="pFile" accept=".json,application/json" aria-label="File JSON"').replace('accept="image/*" multiple ', "") +
+      field("Lista in JSON", '<textarea name="json" rows="10" required placeholder=\'[{"company": "Nome azienda", "website": "esempio.it", "services": ["seo"], "channel": "email", "research": "…"}]\'></textarea>'), "Importa");
+  }
+  async function setProspect(id, patch) { return upd("prospects", id, patch); }
+
   function viewClients() {
     var u = S.ui, projects = T("projects");
     var clients = T("clients").filter(function (c) { return !u.cService || projects.some(function (p) { return p.client_id === c.id && p.service === u.cService; }); }).sort(function (a, b) { return (a.company || a.name).localeCompare(b.company || b.name); });
@@ -384,14 +471,14 @@
 
   /* --------------------------------------------------------- scadenze ---- */
   function viewAgenda() {
-    var f = S.ui.agenda, items = agendaItems().filter(function (i) { return f === "tutto" || (f === "eventi" ? i.kind === "evento" : f === "lead" ? i.kind === "lead" : i.kind !== "lead" && i.kind !== "evento"); });
+    var f = S.ui.agenda, items = agendaItems().filter(function (i) { return f === "tutto" || (f === "eventi" ? i.kind === "evento" : f === "lead" ? i.kind === "lead" || i.kind === "prospect" : i.kind !== "lead" && i.kind !== "evento" && i.kind !== "prospect"); });
     var groups = [["In ritardo", function (i) { return daysTo(i.date) < 0; }], ["Oggi", function (i) { return daysTo(i.date) === 0; }], ["Prossimi 7 giorni", function (i) { var n = daysTo(i.date); return n > 0 && n <= 7; }], ["Più avanti", function (i) { return daysTo(i.date) > 7; }]];
-    return '<header class="head"><div><h1>Scadenze</h1><p class="dim">Follow-up dei lead, fasi, consegne e cose attese dai clienti: tutto in un elenco.</p></div><div class="seg" role="group" aria-label="Filtro">' + [["tutto", "Tutto"], ["clienti", "Clienti"], ["lead", "Lead"], ["eventi", "Eventi"]].map(function (o) { return '<button data-act="agenda" data-v="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></header>" +
+    return '<header class="head"><div><h1>Scadenze</h1><p class="dim">Follow-up dei lead, fasi, consegne e cose attese dai clienti: tutto in un elenco.</p></div><div class="seg" role="group" aria-label="Filtro">' + [["tutto", "Tutto"], ["clienti", "Clienti"], ["lead", "Lead e prospect"], ["eventi", "Eventi"]].map(function (o) { return '<button data-act="agenda" data-v="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></header>" +
       (items.length ? groups.map(function (g) { var it = items.filter(g[1]); return it.length ? '<section class="card"><div class="card-head"><h2>' + g[0] + ' <span class="mono dim">' + it.length + '</span></h2></div><ul class="alist">' + it.map(agendaRow).join("") + "</ul></section>" : ""; }).join("") : empty("Nessuna scadenza aperta."));
   }
 
   /* ------------------------------------------------------- calendario ---- */
-  var DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"], KIND_LABEL = { lead: "Follow-up lead", task: "Scadenza", fase: "Fase", consegna: "Consegna", evento: "Evento" };
+  var DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"], KIND_LABEL = { lead: "Follow-up lead", task: "Scadenza", fase: "Fase", consegna: "Consegna", evento: "Evento", prospect: "Follow-up outreach" };
   function isoOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function viewCalendar() {
     var c = S.ui.cal || (S.ui.cal = { ym: today().slice(0, 7), sel: today() });
@@ -408,7 +495,7 @@
     return '<header class="head"><div><h1>Calendario</h1><p class="dim">Meet e appuntamenti inseriti a mano, più tutto ciò che nel CRM ha già una data.</p></div><div class="row wrap"><button class="btn ghost" data-act="ics">Esporta .ics</button><button class="btn" data-act="newEvent" data-d="' + c.sel + '">+ Nuovo evento</button></div></header>' +
       '<div class="calwrap"><section class="card cal"><div class="cal-head"><div class="row"><button class="icon" data-act="calNav" data-v="-1" aria-label="Mese precedente">‹</button><h2>' + label.charAt(0).toUpperCase() + label.slice(1) + '</h2><button class="icon" data-act="calNav" data-v="1" aria-label="Mese successivo">›</button></div><button class="btn ghost sm" data-act="calNav" data-v="0">Oggi</button></div>' +
       '<div class="dow" aria-hidden="true">' + DOW.map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="month" role="grid">' + grid + "</div>" +
-      '<ul class="legend">' + [["evento", "Inseriti a mano"], ["lead", "Follow-up lead"], ["task", "Scadenze"], ["fase", "Fasi"], ["consegna", "Consegne"]].map(function (k) { return '<li><i class="k-' + k[0] + '"></i>' + k[1] + "</li>"; }).join("") + "</ul></section>" +
+      '<ul class="legend">' + [["evento", "Inseriti a mano"], ["lead", "Follow-up lead"], ["prospect", "Follow-up outreach"], ["task", "Scadenze"], ["fase", "Fasi"], ["consegna", "Consegne"]].map(function (k) { return '<li><i class="k-' + k[0] + '"></i>' + k[1] + "</li>"; }).join("") + "</ul></section>" +
       '<section class="card dayp"><div class="card-head"><h2>' + parse(c.sel).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</h2><button class="btn ghost sm" data-act="newEvent" data-d="' + c.sel + '">+ Aggiungi</button></div>' +
       (sel.length ? '<ul class="alist">' + sel.map(agendaRow).join("") + "</ul>" : empty("Niente in programma. Clicca un giorno per vederne il dettaglio.")) + "</section></div>";
   }
@@ -576,6 +663,24 @@
     newReport: function (d) { openModal(function () { return reportForm(null, get("projects", d.id)); }); },
     editReport: function (d) { var r = get("reports", d.id); openModal(function () { return reportForm(r, get("projects", r.project_id)); }); },
     delReport: function (d) { confirmDo("Eliminare questo report?", async function () { closeModal(); await del("reports", d.id); }); },
+    pStatus: function (d) { S.ui.pStatus = S.ui.pStatus === d.v ? "" : d.v; render(); },
+    newProspect: function () { openModal(function () { return prospectForm(); }); },
+    editProspect: function (d) { openModal(function () { return prospectForm(get("prospects", d.id)); }); },
+    openProspect: function (d) { openProspect(d.id); },
+    pImport: function () { openModal(importForm); },
+    pStage: function (d) { var p = get("prospects", d.id); if (!p || p.status === d.to) return; if (d.to === "risposta" && !p.lead_id) return A.pReplied(d); if (d.to === "scartato") return A.pDiscard(d); if (d.to === "inviato" && !p.sent_at) return A.pSent(d); run(function () { return setProspect(d.id, { status: d.to }); }); },
+    pCopy: function (d) { var t = fullText(get("prospects", d.id), d.which); if (!t.trim()) return toast("Il messaggio è vuoto: scrivilo prima.", true); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Copiato."); }, function () { toast("Copia non riuscita: seleziona il testo a mano.", true); }); },
+    pSent: function (d) { run(async function () { await setProspect(d.id, { status: "inviato", sent_at: new Date().toISOString(), followup_due: CRM.isoDay(5) }); toast("Segnato come inviato. Follow-up in calendario tra 5 giorni."); }); },
+    pFollowSent: function (d) { run(function () { return setProspect(d.id, { status: "followup", followup_sent_at: new Date().toISOString(), followup_due: null }); }); },
+    pReplied: function (d) { confirmDo("Creare un lead da questo prospect? Passa nel funnel dei lead come Organico.", async function () {
+      var p = get("prospects", d.id), ch = { instagram: 1, facebook: 1, linkedin: 1, email: 1 }[p.channel] ? p.channel : "altro";
+      var l = await ins("leads", { name: p.contact_name || p.company, company: p.company, email: p.email || "", phone: p.phone || "", source: "organico", channel: ch, source_detail: "Outreach con video personalizzato", services: p.services || [], stage: "contattato", stage_changed_at: new Date().toISOString(), value: null, next_action: "Rispondere e proporre l'audit", next_action_date: today(), lost_reason: "", lost_from: null, notes: p.research || "", client_id: null });
+      await ins("lead_events", { lead_id: l.id, kind: "nota", body: "Lead creato da prospect: ha risposto all'outreach via " + outLabel(p.channel) + ".", author_name: S.me.full_name || S.me.email });
+      await setProspect(p.id, { status: "risposta", lead_id: l.id, followup_due: null });
+      closeModal(); location.hash = "#/lead/" + l.id;
+    }); },
+    pDiscard: function (d) { var r = window.prompt("Perché lo scartiamo? (facoltativo)", ""); if (r === null) return; run(function () { return setProspect(d.id, { status: "scartato", discard_reason: r.trim(), followup_due: null }); }); },
+    delProspect: function (d) { confirmDo("Eliminare questo prospect?", async function () { closeModal(); await del("prospects", d.id); }); },
     agenda: function (d) { S.ui.agenda = d.v; render(); },
     calDay: function (d) { S.ui.cal.sel = d.d; S.ui.cal.ym = d.d.slice(0, 7); render(); },
     calNav: function (d) { var c = S.ui.cal; if (d.v === "0") { c.ym = today().slice(0, 7); c.sel = today(); } else { var x = new Date(+c.ym.slice(0, 4), +c.ym.slice(5, 7) - 1 + (+d.v), 1); c.ym = isoOf(x).slice(0, 7); } render(); },
@@ -641,6 +746,36 @@
       if (id.indexOf("new:") === 0) await ins("reports", Object.assign(row, { project_id: id.slice(4) })); else await upd("reports", id, row);
       closeModal(); toast(row.published ? "Report pubblicato." : "Bozza salvata.");
     },
+    prospect: async function (v, form) {
+      var id = form.dataset.id, row = { company: v.company.trim(), website: v.website.trim(), sector: v.sector.trim(), city: v.city.trim(), contact_name: v.contact_name.trim(), phone: v.phone.trim(), email: v.email.trim(), instagram: v.instagram.trim(), facebook: v.facebook.trim(), linkedin: v.linkedin.trim(), services: v.services, channel: v.channel, video_url: v.video_url.trim(), research: v.research.trim(), angle: v.angle.trim(), notes: v.notes.trim() };
+      if (id) await upd("prospects", id, row); else id = (await ins("prospects", Object.assign(row, { status: "trovato", message: "", followup_message: "", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, discard_reason: "" }))).id;
+      closeModal(); openProspect(id);
+    },
+    pMsg: async function (v, form, btn) {
+      var id = form.dataset.id, go = btn && btn.value, patch = { message: v.message.trim(), followup_message: v.followup_message.trim() };
+      if (go === "approve" || go === "review") { if (!patch.message) throw new Error("Scrivi il messaggio prima di " + (go === "approve" ? "approvarlo." : "mandarlo in revisione.")); patch.status = go === "approve" ? "pronto" : "revisione"; }
+      await upd("prospects", id, patch);
+      if (go === "approve") { var next = T("prospects").find(function (p) { return p.status === "revisione"; }); toast(next ? "Approvato. Avanti il prossimo." : "Approvato. Coda di revisione vuota."); if (next) openProspect(next.id); }
+      else toast("Salvato.");
+    },
+    pImport: async function (v) {
+      var data; try { data = JSON.parse(v.json); } catch (e) { throw new Error("Il testo non è un JSON valido: " + e.message); }
+      if (data && !Array.isArray(data) && Array.isArray(data.prospects)) data = data.prospects;
+      if (!Array.isArray(data)) throw new Error("Mi aspetto un elenco: [ { \"company\": … }, … ]");
+      var have = {}, ok = 0, skip = 0, str = function (x) { return x == null ? "" : String(x).trim().slice(0, 4000); };
+      T("prospects").forEach(function (p) { have[p.company.toLowerCase()] = 1; });
+      for (var i = 0; i < data.length; i++) {
+        var d = data[i] || {}, name = str(d.company);
+        if (!name || have[name.toLowerCase()]) { skip++; continue; }
+        have[name.toLowerCase()] = 1;
+        var msg = str(d.message), chan = CRM.OUT_CHANNELS.some(function (c) { return c[0] === d.channel; }) ? d.channel : d.email ? "email" : d.instagram ? "instagram" : d.phone ? "telefono" : "email";
+        await ins("prospects", { company: name, website: str(d.website), sector: str(d.sector), city: str(d.city), contact_name: str(d.contact_name), email: str(d.email), phone: str(d.phone), instagram: str(d.instagram), facebook: str(d.facebook), linkedin: str(d.linkedin),
+          services: (Array.isArray(d.services) ? d.services : []).filter(function (x) { return CRM.SERVICES.some(function (y) { return y.id === x; }); }), research: str(d.research), angle: str(d.angle), video_url: /^https?:\/\//.test(str(d.video_url)) ? str(d.video_url) : "", message: msg, followup_message: str(d.followup_message), channel: chan,
+          status: msg ? "revisione" : "trovato", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, notes: str(d.notes), discard_reason: "" });
+        ok++;
+      }
+      closeModal(); toast(ok + " importati" + (skip ? ", " + skip + " saltati (senza nome o già presenti)" : "") + ".");
+    },
     calEvent: async function (v, form) {
       var id = form.dataset.id, row = { title: v.title.trim(), kind: v.kind, date: v.date, time: v.time || null, end_time: v.end_time || null, link: v.link.trim(), notes: v.notes.trim(), client_id: v.rel.indexOf("c:") === 0 ? v.rel.slice(2) : null, lead_id: v.rel.indexOf("l:") === 0 ? v.rel.slice(2) : null };
       row.client_visible = v.client_visible === "on" && !!row.client_id;
@@ -660,6 +795,10 @@
     if (photos.length) { toast("Caricamento foto…"); await addPhotos(photos, { project_id: form.dataset.id, update_id: u.id }); }
   }
   var C = {
+    pStatusSel: function (el) { S.ui.pStatus = el.value; render(); },
+    pService: function (el) { S.ui.pService = el.value; render(); },
+    pDue: function (el) { run(function () { return upd("prospects", el.dataset.id, { followup_due: el.value || null }); }); },
+    pFile: function (el) { var f = el.files[0]; if (!f) return; f.text().then(function (t) { el.form.querySelector("[name=json]").value = t; }); },
     pickPhotos: function (el) { el.nextElementSibling.textContent = el.files.length ? el.files.length + " foto " + (el.files.length === 1 ? "pronta" : "pronte") : "Allega foto"; },
     phasePhotos: function (el) { var m = get("milestones", el.dataset.id); toast("Caricamento foto…"); run(async function () { await addPhotos(await preparePhotos(el.files), { project_id: m.project_id, milestone_id: m.id }); toast("Foto aggiunte."); }); },
     fSource: function (el) { S.ui.fSource = el.value; render(); },
@@ -691,10 +830,11 @@
     var fn = F[form.dataset.form], btn = form.querySelector("button:not([type=button])"); if (!fn || form.dataset.busy) return;
     form.dataset.busy = "1"; if (btn) btn.disabled = true;
     var v = values(form);
-    fn(v, form).then(function () { refresh(); }, function (err) { console.error(err); toast(err.message || "Qualcosa è andato storto.", true); delete form.dataset.busy; if (btn) btn.disabled = false; });
+    Promise.resolve().then(function () { return fn(v, form, e.submitter); }).then(function () { refresh(); }, function (err) { console.error(err); toast(err.message || "Qualcosa è andato storto.", true); delete form.dataset.busy; if (btn) btn.disabled = false; });
   });
   document.addEventListener("change", function (e) { var el = e.target.closest("[data-chg]"); if (el && C[el.dataset.chg]) C[el.dataset.chg](el); });
-  document.addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.inp === "q") { S.ui.q = e.target.value; var b = document.getElementById("leadBody"); if (b) b.innerHTML = leadBody(); } });
+  document.addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.inp === "pq") { S.ui.pq = e.target.value; var pb = document.getElementById("prospectBody"); if (pb) pb.innerHTML = prospectRows(); }
+    if (e.target.dataset && e.target.dataset.inp === "q") { S.ui.q = e.target.value; var b = document.getElementById("leadBody"); if (b) b.innerHTML = leadBody(); } });
 
   /* trascinamento delle schede tra le fasi */
   var dragId = null;

@@ -11,6 +11,15 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
 
 **Per il team**
 
+- **Prospect** — le aziende da contattare per l'outreach, prima che diventino
+  lead. Ogni scheda ha la ricerca (cosa non funziona oggi), i servizi adatti, il
+  link al video su misura, la bozza del messaggio e del follow-up. Il percorso è
+  Trovato → Da rivedere → Pronto da inviare → Inviato → Follow-up inviato → Ha
+  risposto. "Approva" passa al prossimo in coda; "Copia" e "Apri canale" portano
+  sul canale giusto, ma **l'invio lo fa sempre una persona**; "Segna come inviato"
+  mette il follow-up in calendario a 5 giorni; "Ha risposto" crea il lead.
+  "Importa" carica la lista preparata dall'agente di ricerca
+  (`prompts/prospect-ricerca.md`).
 - **Lead** — funnel a colonne sul metodo Varco (Nuovo → Contattato → Audit fissato →
   Audit fatto → Preventivo inviato → Trattativa → Vinto / Perso), da trascinare.
   Ogni lead ha fonte (**Ads**, **PR**, **Organico**), canale (piattaforma, tipo di
@@ -116,6 +125,9 @@ colonna `leads.stage` in `schema.sql`.
 - **Report**: si collegano con un link (PDF su Drive, Looker Studio…) e si inseriscono
   i numeri a mano. Non c'è caricamento di file né importazione automatica da Meta o
   Google.
+- **Prospect**: il CRM non invia messaggi e non genera i video: conserva bozze,
+  link e stato. Il video va caricato altrove (Drive, Loom, YouTube non in elenco)
+  e collegato con un link. Prima di usare l'email a freddo serve un parere legale.
 - **Calendario**: l'esportazione .ics è una copia del momento, non una
   sincronizzazione: per aggiornare Google Calendar va riesportato e reimportato.
 - **Notifiche**: nessuna email automatica quando il cliente scrive o spunta una

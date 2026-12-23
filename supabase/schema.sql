@@ -166,6 +166,40 @@ create table if not exists public.calendar_events (
 );
 create index if not exists calendar_events_date_idx on public.calendar_events (date);
 
+-- Prospect: aziende individuate per l'outreach, prima che diventino lead.
+-- Solo il team li vede. L'invio dei messaggi non parte da qui: il CRM
+-- conserva bozza, canale e stato, una persona invia dal proprio account.
+create table if not exists public.prospects (
+  id               uuid primary key default gen_random_uuid(),
+  created_at       timestamptz not null default now(),
+  company          text not null,
+  website          text not null default '',
+  sector           text not null default '',
+  city             text not null default '',
+  contact_name     text not null default '',
+  email            text not null default '',
+  phone            text not null default '',
+  instagram        text not null default '',
+  facebook         text not null default '',
+  linkedin         text not null default '',
+  services         text[] not null default '{}',
+  research         text not null default '',
+  angle            text not null default '',
+  video_url        text not null default '',
+  message          text not null default '',
+  followup_message text not null default '',
+  channel          text not null default 'email',
+  status           text not null default 'trovato'
+                   check (status in ('trovato', 'revisione', 'pronto', 'inviato', 'followup', 'risposta', 'scartato')),
+  sent_at          timestamptz,
+  followup_due     date,
+  followup_sent_at timestamptz,
+  lead_id          uuid references public.leads (id) on delete set null,
+  notes            text not null default '',
+  discard_reason   text not null default ''
+);
+create index if not exists prospects_status_idx on public.prospects (status);
+
 create index if not exists leads_stage_idx       on public.leads (stage);
 create index if not exists lead_events_lead_idx  on public.lead_events (lead_id);
 create index if not exists projects_client_idx   on public.projects (client_id);
@@ -243,19 +277,20 @@ alter table public.updates     enable row level security;
 alter table public.reports     enable row level security;
 alter table public.attachments enable row level security;
 alter table public.calendar_events enable row level security;
+alter table public.prospects   enable row level security;
 
 -- Nessun accesso anonimo; agli utenti autenticati i privilegi di tabella,
 -- poi sono le policy a decidere riga per riga.
 revoke all on public.profiles, public.clients, public.leads, public.lead_events, public.projects,
-              public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events from anon;
+              public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects from anon;
 grant select, insert, update, delete on public.profiles, public.clients, public.leads, public.lead_events,
-              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events to authenticated;
+              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events, public.prospects to authenticated;
 
 -- staff: tutto, su tutte le tabelle
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments', 'calendar_events'] loop
+  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments', 'calendar_events', 'prospects'] loop
     execute format('drop policy if exists staff_all on public.%I', t);
     execute format('create policy staff_all on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;

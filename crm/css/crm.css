@@ -223,6 +223,17 @@ dialog.drawer section > .btn{ margin-top:12px; }
 .cols i{ display:block; width:100%; background:#b9d3e3; border-radius:4px 4px 0 0; } .cols i.last{ background:var(--primary); }
 .cols em{ font:normal 10px/1 var(--mono); color:var(--muted); }
 
+/* prospect */
+button.kpi{ text-align:left; cursor:pointer; font:inherit; } button.kpi:hover{ border-color:var(--primary); }
+.badge[class*=ps-]{ background:var(--bg-alt); color:var(--ink); border:1px solid var(--line-strong); }
+.badge.ps-revisione{ background:var(--warn-bg); color:var(--warn); border-color:transparent; } .badge.ps-pronto{ background:var(--primary-light); color:var(--primary); border-color:transparent; }
+.badge.ps-inviato,.badge.ps-followup{ background:var(--primary); color:#fff; border-color:transparent; } .badge.ps-risposta{ background:var(--ok-bg); color:var(--ok); border-color:transparent; } .badge.ps-scartato{ color:var(--muted); }
+.pre{ white-space:pre-wrap; overflow-wrap:anywhere; } .angle{ margin:12px 0; padding:10px 12px; background:var(--primary-light); border-radius:var(--r-sm); } .angle .label{ margin-bottom:4px; color:var(--primary); }
+.sendbox{ background:var(--bg-alt); margin:0 -28px; padding:18px 28px !important; } .sendbox p{ margin-bottom:10px; }
+input.inl{ width:auto !important; min-height:32px !important; padding:3px 8px !important; font-size:13px; }
+.form.tight{ margin-top:0; gap:12px; } .small.sp,.dim.sp{ margin-top:10px; }
+i.k-prospect,.dot.k-prospect{ background:var(--src-pr); } .cchip.k-prospect{ border-left-color:var(--src-pr); }
+
 /* calendario */
 .calwrap{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; align-items:start; }
 .cal{ padding:16px; } .cal-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .cal-head h2{ min-width:150px; text-align:center; font-size:1.05rem; }
@@ -294,7 +305,7 @@ dialog.wide{ width:min(980px,calc(100vw - 24px)); }
   .g2,.g3{ grid-template-columns:1fr; }
   .board{ grid-auto-columns:78vw; }
   .day,.daybtn{ min-height:58px; } .daybtn{ align-items:center; padding:5px 2px; } .cchip,.more{ display:none; } .dots{ display:flex; } .dow span{ padding:0; text-align:center; }
-  dialog{ padding:22px 18px; } dialog.drawer{ border-radius:0; }
+  dialog{ padding:22px 18px; } .sendbox{ margin:0 -18px; padding:18px !important; } dialog.drawer{ border-radius:0; }
   .hbars.wide li{ grid-template-columns:110px minmax(0,1fr) 64px; }
   .arow,.trow{ flex-wrap:wrap; } .arow time,.trow time{ width:100%; padding-left:30px; }
   .p-main{ padding:22px 14px 56px; } .hello{ font-size:1.6rem; }
