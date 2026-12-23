@@ -232,6 +232,8 @@ dialog.drawer section > .btn{ margin-top:12px; }
 .bookcard .btn{ margin-top:12px; } .dlist li .link{ margin-left:8px; font-size:13px; }
 
 /* prospect */
+details.cov{ margin-bottom:16px; padding:14px 18px; } details.cov summary{ cursor:pointer; font-weight:600; } details.cov .hbars{ margin-top:12px; } .hbars .track{ display:flex; } .hbars i.sec{ opacity:.35; }
+.dl2{ list-style:none; display:grid; gap:6px; } .dl2 li{ display:grid; grid-template-columns:130px 1fr; gap:10px; font-size:14px; } .dl2 li > span:first-child{ color:var(--muted); }
 button.kpi{ text-align:left; cursor:pointer; font:inherit; } button.kpi:hover{ border-color:var(--primary); }
 .badge[class*=ps-]{ background:var(--bg-alt); color:var(--ink); border:1px solid var(--line-strong); }
 .badge.ps-revisione{ background:var(--warn-bg); color:var(--warn); border-color:transparent; } .badge.ps-pronto{ background:var(--primary-light); color:var(--primary); border-color:transparent; }
