@@ -11,6 +11,6 @@
  * Istruzioni complete in crm/README.md.
  */
 window.VARCO_CRM_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://knlnlewrfpuxeeclgmbm.supabase.co",
+  supabaseAnonKey: "sb_publishable_uYbKQm2x_9HkQHwzoAQsDw_cjgRtbLF"
 };
