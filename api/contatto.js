@@ -11,6 +11,11 @@
  * Nessuno dei due va mai scritto in un file del repository. Vedi README.txt,
  * sezione "MODULO DI CONTATTO E BOT TELEGRAM".
  *
+ * Se il CRM è collegato (SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY, le stesse
+ * variabili di api/crm-users.js) la richiesta diventa anche un lead nel CRM,
+ * fonte "Sito". È un di più: se il CRM non è configurato o non risponde, il
+ * messaggio su Telegram parte comunque e dice che il lead non è stato creato.
+ *
  * Risponde in due modi, a seconda di chi chiama:
  *   - js/main.js chiede JSON (Accept: application/json) e mostra l'esito
  *     dentro la pagina;
@@ -58,6 +63,69 @@ const BUDGET = {
   '5000-15000': '1000 € – 2000 €',
   'over-15000': 'Oltre 2000 €',
 };
+
+/* CRM (Supabase). La chiave service_role scavalca i permessi del database:
+   sta solo nelle variabili d'ambiente di Vercel. */
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+async function sb(table, row) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + table, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(5000),
+  });
+  const data = await r.json().catch(() => null);
+  return { ok: r.ok, status: r.status, data };
+}
+
+/* Crea il lead nel CRM. Restituisce 'creato', 'spento' (CRM non configurato)
+   oppure 'errore'. Non lancia mai: il recapito su Telegram non deve dipendere
+   da questo passaggio. */
+async function creaLead(data, servizio, budget) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return 'spento';
+  const oggi = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); // AAAA-MM-GG
+  const lead = {
+    name: data.nome,
+    company: data.azienda,
+    email: data.email,
+    phone: data.telefono,
+    source: 'sito',
+    channel: 'modulo-contatti',
+    source_detail: 'Modulo di contatto del sito',
+    /* "360" non è un servizio del CRM: resta scritto nelle note. */
+    services: servizio && servizio !== '360' ? [servizio] : [],
+    stage: 'nuovo',
+    next_action: 'Rispondere alla richiesta dal sito',
+    next_action_date: oggi,
+    notes: [
+      data.messaggio,
+      '',
+      'Servizio indicato: ' + (servizio ? SERVIZI[servizio] : 'non ancora sicuro/a'),
+      'Budget indicato: ' + (budget ? BUDGET[budget] : 'preferisce dirlo in call'),
+    ].join('\n'),
+  };
+  try {
+    let r = await sb('leads', lead);
+    /* 23514 = vincolo CHECK violato: il database non conosce ancora la fonte
+       "sito" (supabase/schema.sql non rieseguito). Il lead non si perde:
+       entra come Organico · Sito, che esiste da sempre. */
+    if (!r.ok && r.data && r.data.code === '23514') {
+      r = await sb('leads', Object.assign({}, lead, { source: 'organico', channel: 'sito' }));
+    }
+    const id = r.ok && Array.isArray(r.data) && r.data[0] && r.data[0].id;
+    if (!id) {
+      console.error('[varco-contatto] CRM HTTP', r.status, r.data && r.data.message ? String(r.data.message).slice(0, 300) : '');
+      return 'errore';
+    }
+    await sb('lead_events', { lead_id: id, kind: 'nota', body: 'Lead creato — modulo di contatto del sito', author_name: 'Sito' }).catch(() => null);
+    return 'creato';
+  } catch (e) {
+    console.error('[varco-contatto] CRM non raggiungibile:', e && e.name);
+    return 'errore';
+  }
+}
 
 const WHATSAPP = 'scrivici su WhatsApp al +39 388 864 8509';
 
@@ -207,6 +275,8 @@ module.exports = async function handler(req, res) {
   hits.push(Math.floor(now));
   try { fs.writeFileSync(rlFile, hits.join(',')); } catch (e) { /* non bloccante */ }
 
+  const crm = await creaLead(data, servizio, budget);
+
   /* Testo semplice, senza parse_mode: Telegram non interpreta niente di
      quello che scrive il visitatore, quindi asterischi, underscore, parentesi
      o tag HTML non possono rompere il messaggio né farlo rifiutare. */
@@ -226,7 +296,7 @@ module.exports = async function handler(req, res) {
     '',
     'Informativa privacy: accettata',
     'Ricevuta: ' + quando,
-  ].join('\n');
+  ].concat(crm === 'creato' ? ['CRM: lead creato'] : crm === 'errore' ? ['CRM: lead NON creato, inseriscilo a mano'] : []).join('\n');
 
   let upstream;
   try {
