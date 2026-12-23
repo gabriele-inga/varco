@@ -27,6 +27,11 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
   dell'invio (lato lungo 1600 px, JPEG) e perdono i dati EXIF, posizione compresa.
 - **Scadenze** — un elenco unico di follow-up, fasi, consegne e cose attese dai
   clienti, con quelle in ritardo in cima.
+- **Calendario** — vista mensile. Mostra da solo tutto ciò che nel CRM ha una
+  data (follow-up dei lead, scadenze, fasi, consegne) e in più gli eventi inseriti
+  a mano: meet, chiamate, incontri, promemoria, con orario, link e collegamento a
+  un cliente o a un lead. Un evento collegato a un cliente si può mostrare anche
+  nel suo portale. "Esporta .ics" porta tutto in Google Calendar, Outlook o Apple.
 - **Statistiche** — funnel, conversione e valore vinto per fonte e per canale,
   servizi più richiesti, motivi di perdita, tempo medio di chiusura.
 - **Accesso cliente** — genera le credenziali da mandare al cliente; "Vedi come il
@@ -111,6 +116,8 @@ colonna `leads.stage` in `schema.sql`.
 - **Report**: si collegano con un link (PDF su Drive, Looker Studio…) e si inseriscono
   i numeri a mano. Non c'è caricamento di file né importazione automatica da Meta o
   Google.
+- **Calendario**: l'esportazione .ics è una copia del momento, non una
+  sincronizzazione: per aggiornare Google Calendar va riesportato e reimportato.
 - **Notifiche**: nessuna email automatica quando il cliente scrive o spunta una
   scadenza; si vede entrando nel CRM.
 - **Hosting**: la gestione accessi è una funzione Vercel. Su hosting solo-Apache il

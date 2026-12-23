@@ -45,6 +45,7 @@
         case "milestones": return mine(row.project_id);
         case "tasks": case "updates": return row.client_visible && mine(row.project_id);
         case "reports": return row.published && mine(row.project_id);
+        case "calendar_events": return row.client_visible && row.client_id === who.client_id;
         case "attachments": return mine(row.project_id) && (!row.update_id || load().updates.some(function (u) { return u.id === row.update_id && u.client_visible; }));
         default: return false;
       }
@@ -81,7 +82,7 @@
       },
       remove: async function (table, id) {
         needStaff();
-        var d = load(), kids = { leads: [["lead_events", "lead_id"]], clients: [["projects", "client_id"]], projects: [["milestones", "project_id"], ["tasks", "project_id"], ["updates", "project_id"], ["reports", "project_id"], ["attachments", "project_id"]], milestones: [["attachments", "milestone_id"]], updates: [["attachments", "update_id"]] };
+        var d = load(), kids = { leads: [["lead_events", "lead_id"]], clients: [["projects", "client_id"], ["calendar_events", "client_id"]], projects: [["milestones", "project_id"], ["tasks", "project_id"], ["updates", "project_id"], ["reports", "project_id"], ["attachments", "project_id"]], milestones: [["attachments", "milestone_id"]], updates: [["attachments", "update_id"]] };
         (function drop(t, rid) {
           (kids[t] || []).forEach(function (k) { d[k[0]].filter(function (x) { return x[k[1]] === rid; }).forEach(function (x) { drop(k[0], x.id); }); });
           d[t] = d[t].filter(function (x) { return x.id !== rid; });

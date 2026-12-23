@@ -147,6 +147,25 @@ create table if not exists public.attachments (
 );
 create index if not exists attachments_proj_idx on public.attachments (project_id);
 
+-- Eventi inseriti a mano nel calendario (meet, chiamate, promemoria…).
+-- Follow-up, scadenze, fasi e consegne non stanno qui: il calendario li
+-- legge dalle loro tabelle.
+create table if not exists public.calendar_events (
+  id             uuid primary key default gen_random_uuid(),
+  created_at     timestamptz not null default now(),
+  title          text not null,
+  kind           text not null default 'meet',
+  date           date not null,
+  time           time,
+  end_time       time,
+  link           text not null default '',
+  notes          text not null default '',
+  lead_id        uuid references public.leads (id) on delete set null,
+  client_id      uuid references public.clients (id) on delete cascade,
+  client_visible boolean not null default false
+);
+create index if not exists calendar_events_date_idx on public.calendar_events (date);
+
 create index if not exists leads_stage_idx       on public.leads (stage);
 create index if not exists lead_events_lead_idx  on public.lead_events (lead_id);
 create index if not exists projects_client_idx   on public.projects (client_id);
@@ -223,19 +242,20 @@ alter table public.tasks       enable row level security;
 alter table public.updates     enable row level security;
 alter table public.reports     enable row level security;
 alter table public.attachments enable row level security;
+alter table public.calendar_events enable row level security;
 
 -- Nessun accesso anonimo; agli utenti autenticati i privilegi di tabella,
 -- poi sono le policy a decidere riga per riga.
 revoke all on public.profiles, public.clients, public.leads, public.lead_events, public.projects,
-              public.milestones, public.tasks, public.updates, public.reports, public.attachments from anon;
+              public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events from anon;
 grant select, insert, update, delete on public.profiles, public.clients, public.leads, public.lead_events,
-              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments to authenticated;
+              public.projects, public.milestones, public.tasks, public.updates, public.reports, public.attachments, public.calendar_events to authenticated;
 
 -- staff: tutto, su tutte le tabelle
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments'] loop
+  foreach t in array array['profiles', 'clients', 'leads', 'lead_events', 'projects', 'milestones', 'tasks', 'updates', 'reports', 'attachments', 'calendar_events'] loop
     execute format('drop policy if exists staff_all on public.%I', t);
     execute format('create policy staff_all on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;
@@ -267,6 +287,11 @@ create policy client_read on public.reports for select to authenticated using (p
 drop policy if exists client_write on public.updates;
 create policy client_write on public.updates for insert to authenticated
   with check (author_id = auth.uid() and author_role = 'client' and client_visible and public.is_my_project(project_id));
+
+-- Il cliente vede solo gli appuntamenti collegati a lui e marcati visibili.
+drop policy if exists client_read on public.calendar_events;
+create policy client_read on public.calendar_events for select to authenticated
+  using (client_visible and client_id = public.my_client_id());
 
 -- ---- foto --------------------------------------------------------------------
 -- Il cliente vede le foto delle fasi dei suoi progetti e quelle dei messaggi

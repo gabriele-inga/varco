@@ -7,7 +7,7 @@
   var CRM = window.CRM, store = CRM.store;
   var app = document.getElementById("app");
   var S = { me: null, db: null, modal: null, urls: {},
-    ui: { leadView: "kanban", q: "", fSource: "", fService: "", cService: "", proj: {}, tab: {}, agenda: "tutto" } };
+    ui: { leadView: "kanban", q: "", fSource: "", fService: "", cService: "", proj: {}, tab: {}, agenda: "tutto", cal: null } };
 
   /* ------------------------------------------------------------ helper ---- */
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -141,12 +141,13 @@
     else if (page === "clienti" && r[1]) body = viewClient(r[1]);
     else if (page === "clienti") body = viewClients();
     else if (page === "scadenze") body = viewAgenda();
+    else if (page === "calendario") body = viewCalendar();
     else if (page === "statistiche") body = viewStats();
     else if (page === "impostazioni") body = viewSettings();
     else if (page === "anteprima" && r[1]) body = viewPreview(r[1]);
     else { page = "panoramica"; body = viewDashboard(); }
-    var nav = [["panoramica", "Panoramica"], ["lead", "Lead"], ["clienti", "Clienti"], ["scadenze", "Scadenze"], ["statistiche", "Statistiche"], ["impostazioni", "Impostazioni"]];
-    var late = agendaItems().filter(function (i) { return i.date <= today(); }).length;
+    var nav = [["panoramica", "Panoramica"], ["lead", "Lead"], ["clienti", "Clienti"], ["scadenze", "Scadenze"], ["calendario", "Calendario"], ["statistiche", "Statistiche"], ["impostazioni", "Impostazioni"]];
+    var late = agendaItems().filter(function (i) { return i.date <= today() && i.kind !== "evento"; }).length;
     app.innerHTML = '<div class="shell"><aside class="side"><a class="logo" href="#/"><img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32"></a><nav aria-label="Sezioni">' +
       nav.map(function (n) { return '<a href="#/' + n[0] + '"' + (page === n[0] || (page === "anteprima" && n[0] === "clienti") ? ' aria-current="page"' : "") + ">" + n[1] + (n[0] === "scadenze" && late ? '<span class="count">' + late + "</span>" : "") + "</a>"; }).join("") +
       '</nav><div class="side-foot"><span>' + esc(S.me.full_name || S.me.email) + '</span><button class="link" data-act="logout">Esci</button></div></aside><main class="main">' +
@@ -166,8 +167,14 @@
   async function enter() { var s = await store.session(); S.me = s ? s.profile : null; if (S.me) await loadData(); render(); }
 
   /* ----------------------------------------------------------- agenda ---- */
-  function agendaItems() {
+  function hm(t) { return t ? String(t).slice(0, 5) : ""; }
+  function eventSub(e) { var c = e.client_id && get("clients", e.client_id), l = e.lead_id && get("leads", e.lead_id), k = CRM.EVENT_TYPES.find(function (x) { return x[0] === e.kind; }); return [k ? k[1].split(" /")[0] : "", c ? c.company || c.name : l ? l.name + (l.company ? " · " + l.company : "") : ""].filter(Boolean).join(" · "); }
+  /* Tutto cio' che ha una data: quello che il programma sa gia' (follow-up,
+     scadenze, fasi, consegne) piu' gli eventi inseriti a mano. Gli eventi a
+     mano passati compaiono solo nel calendario (all = true), non tra i ritardi. */
+  function agendaItems(all) {
     var out = [];
+    T("calendar_events").forEach(function (e) { if (all || e.date >= today()) out.push({ date: e.date, time: hm(e.time), end: hm(e.end_time), kind: "evento", id: e.id, title: e.title, sub: eventSub(e), link: e.link, notes: e.notes }); });
     T("leads").forEach(function (l) { if (isOpen(l) && l.next_action_date) out.push({ date: l.next_action_date, kind: "lead", title: l.next_action || "Follow-up", sub: l.name + (l.company ? " · " + l.company : ""), href: "#/lead/" + l.id }); });
     T("projects").forEach(function (p) {
       if (p.status !== "attivo") return;
@@ -176,10 +183,11 @@
       T("milestones").forEach(function (m) { if (m.project_id === p.id && m.status !== "fatto" && m.due_date) out.push({ date: m.due_date, kind: "fase", title: "Fase: " + m.title, sub: sub, href: href, pid: p.id }); });
       if (p.due_date) out.push({ date: p.due_date, kind: "consegna", title: "Consegna progetto", sub: sub, href: href, pid: p.id });
     });
-    return out.sort(by("date"));
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || "99") < (b.time || "99") ? -1 : (a.time || "99") > (b.time || "99") ? 1 : 0; });
   }
   function agendaRow(i) {
-    var late = i.date < today();
+    var late = i.date < today() && i.kind !== "evento";
+    if (i.kind === "evento") return '<li class="arow"><span class="dot k-evento"></span><button class="rowbtn" data-act="editEvent" data-id="' + i.id + '"><strong>' + esc(i.title) + '</strong><span class="dim">' + esc(i.sub) + "</span></button>" + (/^https?:\/\//.test(i.link || "") ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(i.link) + '">Apri link</a>' : "") + '<time class="mono">' + fmtDate(i.date) + (i.time ? " · " + i.time : " · " + rel(i.date)) + "</time></li>";
     return '<li class="arow' + (late ? " late" : "") + '">' +
       (i.kind === "task" ? '<input type="checkbox" data-chg="taskDone" data-id="' + i.id + '" aria-label="Segna come fatta">' : '<span class="dot k-' + i.kind + '"></span>') +
       '<a href="' + i.href + '"' + (i.kind === "task" || i.kind === "fase" || i.kind === "consegna" ? ' data-act="goProject" data-pid="' + i.pid + '"' : "") + '><strong>' + esc(i.title) + '</strong><span class="dim">' + esc(i.sub) + "</span></a>" +
@@ -376,10 +384,57 @@
 
   /* --------------------------------------------------------- scadenze ---- */
   function viewAgenda() {
-    var f = S.ui.agenda, items = agendaItems().filter(function (i) { return f === "tutto" || (f === "lead" ? i.kind === "lead" : i.kind !== "lead"); });
+    var f = S.ui.agenda, items = agendaItems().filter(function (i) { return f === "tutto" || (f === "eventi" ? i.kind === "evento" : f === "lead" ? i.kind === "lead" : i.kind !== "lead" && i.kind !== "evento"); });
     var groups = [["In ritardo", function (i) { return daysTo(i.date) < 0; }], ["Oggi", function (i) { return daysTo(i.date) === 0; }], ["Prossimi 7 giorni", function (i) { var n = daysTo(i.date); return n > 0 && n <= 7; }], ["Più avanti", function (i) { return daysTo(i.date) > 7; }]];
-    return '<header class="head"><div><h1>Scadenze</h1><p class="dim">Follow-up dei lead, fasi, consegne e cose attese dai clienti: tutto in un elenco.</p></div><div class="seg" role="group" aria-label="Filtro">' + [["tutto", "Tutto"], ["clienti", "Clienti"], ["lead", "Lead"]].map(function (o) { return '<button data-act="agenda" data-v="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></header>" +
+    return '<header class="head"><div><h1>Scadenze</h1><p class="dim">Follow-up dei lead, fasi, consegne e cose attese dai clienti: tutto in un elenco.</p></div><div class="seg" role="group" aria-label="Filtro">' + [["tutto", "Tutto"], ["clienti", "Clienti"], ["lead", "Lead"], ["eventi", "Eventi"]].map(function (o) { return '<button data-act="agenda" data-v="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></header>" +
       (items.length ? groups.map(function (g) { var it = items.filter(g[1]); return it.length ? '<section class="card"><div class="card-head"><h2>' + g[0] + ' <span class="mono dim">' + it.length + '</span></h2></div><ul class="alist">' + it.map(agendaRow).join("") + "</ul></section>" : ""; }).join("") : empty("Nessuna scadenza aperta."));
+  }
+
+  /* ------------------------------------------------------- calendario ---- */
+  var DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"], KIND_LABEL = { lead: "Follow-up lead", task: "Scadenza", fase: "Fase", consegna: "Consegna", evento: "Evento" };
+  function isoOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function viewCalendar() {
+    var c = S.ui.cal || (S.ui.cal = { ym: today().slice(0, 7), sel: today() });
+    var y = +c.ym.slice(0, 4), m = +c.ym.slice(5, 7), first = new Date(y, m - 1, 1), off = (first.getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), cells = Math.ceil((off + days) / 7) * 7;
+    var byDay = {}; agendaItems(true).forEach(function (i) { (byDay[i.date] = byDay[i.date] || []).push(i); });
+    var grid = "";
+    for (var n = 0; n < cells; n++) {
+      var d = new Date(y, m - 1, n - off + 1), iso = isoOf(d), out = d.getMonth() !== m - 1, it = byDay[iso] || [];
+      grid += '<div class="day' + (out ? " out" : "") + (iso === today() ? " today" : "") + (iso === c.sel ? " sel" : "") + '" role="gridcell"><button class="daybtn" data-act="calDay" data-d="' + iso + '" aria-label="' + d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ", " + it.length + ' elementi" aria-pressed="' + (iso === c.sel) + '"><span class="num">' + d.getDate() + "</span>" +
+        it.slice(0, 3).map(function (i) { return '<span class="cchip k-' + i.kind + (i.date < today() && i.kind !== "evento" ? " late" : "") + '">' + (i.time ? '<b class="mono">' + i.time + "</b> " : "") + esc(i.title) + "</span>"; }).join("") + (it.length > 3 ? '<span class="more">+' + (it.length - 3) + " altri</span>" : "") +
+        (it.length ? '<span class="dots" aria-hidden="true">' + it.slice(0, 4).map(function (i) { return '<i class="k-' + i.kind + '"></i>'; }).join("") + "</span>" : "") + "</button></div>";
+    }
+    var sel = byDay[c.sel] || [], label = first.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+    return '<header class="head"><div><h1>Calendario</h1><p class="dim">Meet e appuntamenti inseriti a mano, più tutto ciò che nel CRM ha già una data.</p></div><div class="row wrap"><button class="btn ghost" data-act="ics">Esporta .ics</button><button class="btn" data-act="newEvent" data-d="' + c.sel + '">+ Nuovo evento</button></div></header>' +
+      '<div class="calwrap"><section class="card cal"><div class="cal-head"><div class="row"><button class="icon" data-act="calNav" data-v="-1" aria-label="Mese precedente">‹</button><h2>' + label.charAt(0).toUpperCase() + label.slice(1) + '</h2><button class="icon" data-act="calNav" data-v="1" aria-label="Mese successivo">›</button></div><button class="btn ghost sm" data-act="calNav" data-v="0">Oggi</button></div>' +
+      '<div class="dow" aria-hidden="true">' + DOW.map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="month" role="grid">' + grid + "</div>" +
+      '<ul class="legend">' + [["evento", "Inseriti a mano"], ["lead", "Follow-up lead"], ["task", "Scadenze"], ["fase", "Fasi"], ["consegna", "Consegne"]].map(function (k) { return '<li><i class="k-' + k[0] + '"></i>' + k[1] + "</li>"; }).join("") + "</ul></section>" +
+      '<section class="card dayp"><div class="card-head"><h2>' + parse(c.sel).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + '</h2><button class="btn ghost sm" data-act="newEvent" data-d="' + c.sel + '">+ Aggiungi</button></div>' +
+      (sel.length ? '<ul class="alist">' + sel.map(agendaRow).join("") + "</ul>" : empty("Niente in programma. Clicca un giorno per vederne il dettaglio.")) + "</section></div>";
+  }
+  function eventForm(e, date) {
+    var isNew = !e; e = e || { date: date || today(), kind: "meet", client_visible: false };
+    var link = e.client_id ? "c:" + e.client_id : e.lead_id ? "l:" + e.lead_id : "";
+    return simpleForm(isNew ? "Nuovo evento" : "Modifica evento", "calEvent", e.id, field("Titolo *", input("title", e.title, 'required placeholder="Es. Call con il cliente, consegna bozza…"')) +
+      '<div class="g2">' + field("Tipo", '<select name="kind">' + CRM.EVENT_TYPES.map(function (k) { return opt(k[0], k[1], e.kind); }).join("") + "</select>") + field("Giorno *", input("date", e.date, 'type="date" required')) + field("Dalle", input("time", hm(e.time), 'type="time"')) + field("Alle", input("end_time", hm(e.end_time), 'type="time"')) + "</div>" +
+      field("Link (Meet, Zoom…)", input("link", e.link, 'type="url" placeholder="https://"')) +
+      field("Collegato a", '<select name="rel">' + opt("", "Nessuno", link) + '<optgroup label="Clienti">' + T("clients").map(function (c) { return opt("c:" + c.id, c.company || c.name, link); }).join("") + '</optgroup><optgroup label="Lead aperti">' + T("leads").filter(function (l) { return isOpen(l) || "l:" + l.id === link; }).map(function (l) { return opt("l:" + l.id, l.name + (l.company ? " · " + l.company : ""), link); }).join("") + "</optgroup></select>") +
+      field("Note", '<textarea name="notes" rows="2">' + esc(e.notes) + "</textarea>") + '<label class="check"><input type="checkbox" name="client_visible"' + (e.client_visible ? " checked" : "") + "> Mostra al cliente nel suo portale (se collegato a un cliente)</label>", isNew ? "Aggiungi" : null, isNew ? null : "delEvent");
+  }
+  function exportIcs() {
+    var q = function (v) { return String(v || "").replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\r?\n/g, "\\n"); }, cmp = function (d) { return d.replace(/-/g, ""); }, stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+    var next = function (d) { var x = parse(d); x.setDate(x.getDate() + 1); return cmp(isoOf(x)); };
+    var out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Varco//CRM//IT", "CALSCALE:GREGORIAN"];
+    agendaItems(true).forEach(function (i, n) {
+      out.push("BEGIN:VEVENT", "UID:" + (i.id || i.kind + "-" + n + "-" + i.date) + "@varco-crm", "DTSTAMP:" + stamp);
+      if (i.time) { out.push("DTSTART:" + cmp(i.date) + "T" + i.time.replace(":", "") + "00"); out.push("DTEND:" + cmp(i.date) + "T" + (i.end && i.end > i.time ? i.end : i.time).replace(":", "") + "00"); }
+      else out.push("DTSTART;VALUE=DATE:" + cmp(i.date), "DTEND;VALUE=DATE:" + next(i.date));
+      out.push("SUMMARY:" + q(i.title), "DESCRIPTION:" + q([KIND_LABEL[i.kind], i.sub, i.notes, i.link].filter(Boolean).join(" — ")));
+      if (/^https?:\/\//.test(i.link || "")) out.push("URL:" + i.link);
+      out.push("END:VEVENT");
+    });
+    out.push("END:VCALENDAR");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([out.join("\r\n")], { type: "text/calendar;charset=utf-8" })); a.download = "calendario-varco-" + today() + ".ics"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   /* ------------------------------------------------------ statistiche ---- */
@@ -437,7 +492,8 @@
     var sel = ps.find(function (p) { return p.id === S.ui.proj[cid]; }) || ps[0], p = sel;
     var ms = T("milestones").filter(function (m) { return m.project_id === p.id; }).sort(by("position"));
     var tasks = T("tasks").filter(function (t) { return t.project_id === p.id && t.client_visible; });
-    var mine = tasks.filter(function (t) { return t.side === "cliente"; }).sort(function (a, b) { return a.done - b.done || ((a.due_date || "9999") < (b.due_date || "9999") ? -1 : 1); }), todo = mine.filter(function (t) { return !t.done; }).length, ours = tasks.filter(function (t) { return t.side !== "cliente" && !t.done && t.due_date; }).sort(by("due_date"));
+    var mine = tasks.filter(function (t) { return t.side === "cliente"; }).sort(function (a, b) { return a.done - b.done || ((a.due_date || "9999") < (b.due_date || "9999") ? -1 : 1); }), todo = mine.filter(function (t) { return !t.done; }).length, ours = tasks.filter(function (t) { return t.side !== "cliente" && !t.done && t.due_date; }).map(function (t) { return { title: t.title, date: t.due_date }; })
+      .concat(T("calendar_events").filter(function (e) { return e.client_id === cid && e.client_visible && e.date >= today(); }).map(function (e) { return { title: e.title, date: e.date, time: hm(e.time), link: e.link }; })).sort(by("date"));
     var ups = T("updates").filter(function (u) { return u.project_id === p.id && u.client_visible; }).sort(by("created_at")).reverse();
     var reps = T("reports").filter(function (r) { return r.project_id === p.id && r.published; }).sort(by("period"));
     var ph = currentPhase(p.id), pct = progress(p.id);
@@ -447,7 +503,7 @@
       '<div class="hero-stats"><div><span class="label">Avanzamento</span><strong class="mono">' + pct + '%</strong></div><div><span class="label">Fase attuale</span><strong>' + (ph ? esc(ph.title) : "Completato") + "</strong></div>" + (p.due_date ? '<div><span class="label">Consegna prevista</span><strong>' + fmtDate(p.due_date) + "</strong></div>" : "") + '</div><span class="pbar big" role="img" aria-label="Avanzamento ' + pct + '%"><i style="width:' + pct + '%"></i></span></section>';
     html += '<div class="grid2"><section class="card"><div class="card-head"><h2>Le fasi del lavoro</h2></div><ol class="track">' + ms.map(function (m) { return '<li class="ph-' + m.status + '"><span class="node"></span><div><strong>' + esc(m.title) + '</strong><span class="dim">' + (m.status === "fatto" ? "Completata" + (m.done_at ? " il " + fmtDate(m.done_at) : "") : m.status === "in_corso" ? "In corso" + (m.due_date ? " · prevista per il " + fmtDate(m.due_date) : "") : m.due_date ? "Prevista per il " + fmtDate(m.due_date) : "Da iniziare") + "</span>" + thumbs(photosOf("milestone_id", m.id)) + "</div></li>"; }).join("") + "</ol></section><div class=\"stack\">" +
       '<section class="card' + (todo ? " need" : "") + '"><div class="card-head"><h2>Cosa ci serve da te</h2></div>' + (mine.length ? '<ul class="tlist">' + mine.map(function (t) { return taskRow(t, false); }).join("") + '</ul><p class="dim small">' + (todo ? "Spunta una voce quando l\'hai fatta: ci arriva subito." : "Tutto fatto, grazie. Niente in sospeso da parte tua.") + "</p>" : empty("Niente in sospeso da parte tua.")) + "</section>" +
-      '<section class="card"><div class="card-head"><h2>Prossime scadenze</h2></div>' + (ours.length ? '<ul class="dlist">' + ours.slice(0, 5).map(function (t) { return "<li><span>" + esc(t.title) + '</span><time class="mono">' + fmtDate(t.due_date) + " · " + rel(t.due_date) + "</time></li>"; }).join("") + "</ul>" : empty("Nessuna scadenza in calendario.")) + "</section></div></div>";
+      '<section class="card"><div class="card-head"><h2>Prossime scadenze</h2></div>' + (ours.length ? '<ul class="dlist">' + ours.slice(0, 6).map(function (t) { return "<li><span>" + esc(t.title) + (/^https?:\/\//.test(t.link || "") ? ' <a target="_blank" rel="noopener" href="' + esc(t.link) + '">Partecipa</a>' : "") + '</span><time class="mono">' + fmtDate(t.date) + " · " + (t.time || rel(t.date)) + "</time></li>"; }).join("") + "</ul>" : empty("Nessuna scadenza in calendario.")) + "</section></div></div>";
     if (p.reports_included) html += '<section class="card"><div class="card-head"><h2>Report e statistiche</h2></div>' + (reps.length ? statsBlock(reps) + '<ul class="reports">' + reps.slice().reverse().map(function (r) { return "<li><div><strong>" + fmtMonth(r.period) + (r.title ? " — " + esc(r.title) : "") + "</strong>" + (r.summary ? "<p>" + esc(r.summary) + "</p>" : "") + "</div>" + (/^https?:\/\//.test(r.url) ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(r.url) + '">Apri il report completo</a>' : "") + "</li>"; }).join("") + "</ul>" : empty("Il primo report arriva alla fine del primo mese di lavoro.")) + "</section>";
     html += '<section class="card"><div class="card-head"><h2>Aggiornamenti</h2></div>' + (preview ? "" : '<form class="composer" data-form="clientMsg" data-id="' + p.id + '"><textarea name="body" rows="2" placeholder="Hai una domanda o una richiesta? Scrivila qui." aria-label="Messaggio"></textarea><div class="row">' + filePick("Allega foto", 'data-chg="pickPhotos" aria-label="Allega foto"') + '<button class="btn sm">Invia</button></div></form>') +
       (ups.length ? '<ul class="feed">' + ups.map(function (u) { return updateItem(u, false); }).join("") + "</ul>" : empty("Ancora nessun aggiornamento.")) + "</section>";
@@ -521,6 +577,12 @@
     editReport: function (d) { var r = get("reports", d.id); openModal(function () { return reportForm(r, get("projects", r.project_id)); }); },
     delReport: function (d) { confirmDo("Eliminare questo report?", async function () { closeModal(); await del("reports", d.id); }); },
     agenda: function (d) { S.ui.agenda = d.v; render(); },
+    calDay: function (d) { S.ui.cal.sel = d.d; S.ui.cal.ym = d.d.slice(0, 7); render(); },
+    calNav: function (d) { var c = S.ui.cal; if (d.v === "0") { c.ym = today().slice(0, 7); c.sel = today(); } else { var x = new Date(+c.ym.slice(0, 4), +c.ym.slice(5, 7) - 1 + (+d.v), 1); c.ym = isoOf(x).slice(0, 7); } render(); },
+    newEvent: function (d) { openModal(function () { return eventForm(null, d.d); }); },
+    editEvent: function (d) { openModal(function () { var e = get("calendar_events", d.id); return e ? eventForm(e) : "<p>Evento non trovato.</p>"; }); },
+    delEvent: function (d) { confirmDo("Eliminare questo evento?", async function () { closeModal(); await del("calendar_events", d.id); }); },
+    ics: exportIcs,
     photo: function (d) { openModal(function () { var a = get("attachments", d.id); if (!a) return "<p>Foto non trovata.</p>"; return '<figure class="lightbox"><img src="' + esc(S.urls[a.path] || "") + '" alt="' + esc(a.name) + '"><figcaption><span class="dim small">' + esc(a.name) + " · " + fmtTs(a.created_at) + "</span>" + (S.me.role === "staff" ? '<button class="link bad" data-act="delPhoto" data-id="' + a.id + '">Elimina foto</button>' : "") + "</figcaption></figure>"; }, "wide"); },
     delPhoto: function (d) { confirmDo("Eliminare questa foto?", async function () { closeModal(); await del("attachments", d.id); }); },
     delUser: function (d) { confirmDo("Rimuovere questo accesso? La persona non potrà più entrare.", async function () { await store.deleteUser(d.id); await loadData(); toast("Accesso rimosso."); }); },
@@ -578,6 +640,13 @@
       var row = { period: v.period + "-01", title: v.title.trim(), summary: v.summary.trim(), url: v.url.trim(), metrics: metrics, published: v.published === "on" }, id = form.dataset.id;
       if (id.indexOf("new:") === 0) await ins("reports", Object.assign(row, { project_id: id.slice(4) })); else await upd("reports", id, row);
       closeModal(); toast(row.published ? "Report pubblicato." : "Bozza salvata.");
+    },
+    calEvent: async function (v, form) {
+      var id = form.dataset.id, row = { title: v.title.trim(), kind: v.kind, date: v.date, time: v.time || null, end_time: v.end_time || null, link: v.link.trim(), notes: v.notes.trim(), client_id: v.rel.indexOf("c:") === 0 ? v.rel.slice(2) : null, lead_id: v.rel.indexOf("l:") === 0 ? v.rel.slice(2) : null };
+      row.client_visible = v.client_visible === "on" && !!row.client_id;
+      if (id) await upd("calendar_events", id, row); else await ins("calendar_events", row);
+      if (S.ui.cal) { S.ui.cal.sel = row.date; S.ui.cal.ym = row.date.slice(0, 7); }
+      closeModal(); toast(id ? "Evento aggiornato." : "Evento aggiunto.");
     },
     staffAdd: async function (v) { var pw = genPassword(), u = await store.createUser({ email: v.email.trim(), password: pw, full_name: v.full_name.trim(), role: "staff" }); await loadData(); S.ui.creds = credsBox(u, pw); openModal(function () { return "<h2>Collega aggiunto</h2>" + S.ui.creds; }); },
     clientAccess: async function (v, form) { var pw = genPassword(), u = await store.createUser({ email: v.email.trim(), password: pw, full_name: v.full_name.trim(), role: "client", client_id: form.dataset.id }); await loadData(); S.ui.creds = credsBox(u, pw); },

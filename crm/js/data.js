@@ -63,7 +63,8 @@
 
   CRM.EVENT_KINDS = [["nota", "Nota"], ["chiamata", "Chiamata"], ["email", "Email"], ["messaggio", "Messaggio"], ["incontro", "Incontro"]];
   CRM.LOST_REASONS = ["Prezzo", "Tempistiche", "Ha scelto un altro fornitore", "Non risponde più", "Non è il momento", "Non in target", "Altro"];
-  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports", "attachments"];
+  CRM.TABLES = ["profiles", "leads", "lead_events", "clients", "projects", "milestones", "tasks", "updates", "reports", "attachments", "calendar_events"];
+  CRM.EVENT_TYPES = [["meet", "Meet / videochiamata"], ["chiamata", "Chiamata"], ["incontro", "Incontro di persona"], ["scadenza", "Scadenza"], ["promemoria", "Promemoria"], ["altro", "Altro"]];
 
   /* ---- dati demo: date relative a oggi, cosi' la demo sembra sempre viva ---- */
   function iso(offsetDays) {
@@ -165,6 +166,11 @@
     report(p3.id, -3, "Report SEO", "Schede Google sistemate, prime pagine di zona online.", seoM(410, 12800, 21.4));
     report(p3.id, -2, "Report SEO", "Crescono le ricerche di zona. Posizione media in miglioramento.", seoM(520, 15900, 18.2));
     report(p3.id, -1, "Report SEO", "Calo stagionale delle impression, clic stabili.", seoM(535, 14700, 16.9));
+    function ev(o) { db.calendar_events.push(Object.assign({ id: id("ce"), created_at: ts(-2), kind: "meet", time: null, end_time: null, link: "", notes: "", lead_id: null, client_id: null, client_visible: false }, o)); }
+    ev({ title: "Call di allineamento — Colombo Interni", date: iso(1), time: "10:00", end_time: "10:30", link: "https://meet.google.com/", client_id: "c-1", client_visible: true });
+    ev({ title: "Audit in videochiamata — Bianco Yoga", date: iso(2), time: "15:00", end_time: "15:45", link: "https://meet.google.com/" });
+    ev({ title: "Riunione interna del lunedì", kind: "incontro", date: iso(6), time: "09:30" });
+    ev({ title: "Rinnovo hosting Neri Immobiliare", kind: "scadenza", date: iso(12), client_id: "c-2" });
     return db;
   };
 })();
