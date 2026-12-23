@@ -185,7 +185,7 @@
     var groups = [["", [["panoramica", "Panoramica", "grid"]]], ["Vendite", [["prospect", "Prospect", "target"], ["lead", "Lead", "funnel"]]],
       ["Lavoro", [["clienti", "Clienti", "users"], ["scadenze", "Scadenze", "checks"], ["calendario", "Calendario", "calendar"]]], ["Andamento", [["statistiche", "Statistiche", "chart"], ["impostazioni", "Impostazioni", "sliders"]]]];
     var late = agendaItems().filter(function (i) { return i.date <= today() && i.kind !== "evento"; }).length;
-    var who = S.me.full_name || S.me.email || "", logo = '<img src="/assets/logo/logo.svg" alt="Varco" width="94" height="32">';
+    var who = S.me.full_name || S.me.email || "", logo = '<img src="/assets/logo/logo-crm.svg" alt="Varco CRM" width="176" height="26">';
     app.innerHTML = '<div class="shell"><header class="topbar"><a class="logo" href="#/">' + logo + '</a><button class="icon" data-act="logout" aria-label="Esci" title="Esci">' + ico("logout") + '</button></header><aside class="side"><a class="logo" href="#/">' + logo + '</a><nav aria-label="Sezioni">' +
       groups.map(function (g) { return '<div class="nav-g">' + (g[0] ? '<p class="nav-h">' + g[0] + "</p>" : "") + g[1].map(function (n) { return '<a href="#/' + n[0] + '"' + (page === n[0] || (page === "anteprima" && n[0] === "clienti") ? ' aria-current="page"' : "") + ">" + ico(n[2]) + '<span class="nl">' + n[1] + "</span>" + (n[0] === "scadenze" && late ? '<span class="count" title="In ritardo o in scadenza oggi">' + late + "</span>" : "") + "</a>"; }).join("") + "</div>"; }).join("") +
       '</nav><div class="side-foot"><span class="avatar" aria-hidden="true">' + esc(who.charAt(0).toUpperCase()) + '</span><span class="who"><strong>' + esc(who) + '</strong><span>Team Varco</span></span><button class="icon" data-act="logout" aria-label="Esci" title="Esci">' + ico("logout") + '</button></div></aside><main class="main">' +
@@ -196,7 +196,7 @@
 
   /* ------------------------------------------------------------ login ---- */
   function viewLogin() {
-    return '<div class="login"><form class="login-card" data-form="login"><img src="/assets/logo/logo.svg" alt="Varco" width="118" height="40"><h1>Area riservata</h1>' +
+    return '<div class="login"><form class="login-card" data-form="login"><img class="logo" src="/assets/logo/logo-crm.svg" alt="Varco CRM" width="243" height="36"><h1>Area riservata</h1>' +
       '<p class="dim">Per il team e per i clienti che seguono il proprio progetto.</p>' +
       field("Email", '<input name="email" type="email" autocomplete="username" required>') + field("Password", '<input name="password" type="password" autocomplete="current-password" required>') +
       '<button class="btn" type="submit">Entra</button>' +
