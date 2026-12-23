@@ -1,0 +1,147 @@
+/* Varco CRM — accesso ai dati.
+ * Due adattatori con la stessa interfaccia:
+ *   - demo:     localStorage, nessun server (config.js vuoto)
+ *   - supabase: Postgres + Auth; i permessi li applica la Row Level Security
+ * L'interfaccia e' volutamente piccola: se un giorno il backend cambia, si
+ * riscrive solo questo file. */
+(function () {
+  "use strict";
+  var CRM = window.CRM;
+  var cfg = window.VARCO_CRM_CONFIG || {};
+  var live = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  /* ------------------------------------------------------------- demo ---- */
+  var KEY = "varco-crm-demo-v1", SKEY = "varco-crm-demo-session";
+  function demoStore() {
+    var db;
+    function load() {
+      if (db) return db;
+      try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+      if (!db || !db.leads) { db = CRM.seed(); save(); }
+      return db;
+    }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* memoria piena o navigazione privata: la demo resta in RAM */ } }
+    function me() {
+      var id = null; try { id = localStorage.getItem(SKEY); } catch (e) {}
+      return load().profiles.find(function (p) { return p.id === id; }) || null;
+    }
+    /* Replica in piccolo le policy RLS dello schema, cosi' la demo del
+       portale cliente mostra davvero solo cio' che il cliente vedrebbe. */
+    function visible(table, row, who) {
+      if (!who) return false;
+      if (who.role === "staff") return true;
+      if (who.role !== "client" || !who.client_id) return false;
+      var mine = function (pid) { return load().projects.some(function (p) { return p.id === pid && p.client_id === who.client_id; }); };
+      switch (table) {
+        case "profiles": return row.id === who.id;
+        case "clients": return row.id === who.client_id;
+        case "projects": return row.client_id === who.client_id;
+        case "milestones": return mine(row.project_id);
+        case "tasks": case "updates": return row.client_visible && mine(row.project_id);
+        case "reports": return row.published && mine(row.project_id);
+        default: return false;
+      }
+    }
+    function strip(p) { var c = Object.assign({}, p); delete c.password; return c; }
+    function needStaff() { var w = me(); if (!w || w.role !== "staff") throw new Error("Operazione riservata al team."); }
+    return {
+      mode: "demo",
+      session: async function () { var p = me(); return p ? { user: { id: p.id, email: p.email }, profile: strip(p) } : null; },
+      signIn: async function (email, password) {
+        var p = load().profiles.find(function (x) { return x.email.toLowerCase() === String(email).trim().toLowerCase() && x.password === password; });
+        if (!p) throw new Error("Email o password non corretti.");
+        localStorage.setItem(SKEY, p.id);
+      },
+      signOut: async function () { localStorage.removeItem(SKEY); },
+      changePassword: async function (pw) { var p = me(); p.password = pw; save(); },
+      list: async function (table) {
+        var who = me();
+        return load()[table].filter(function (r) { return visible(table, r, who); }).map(function (r) { return table === "profiles" ? strip(r) : Object.assign({}, r); });
+      },
+      insert: async function (table, row) {
+        var who = me();
+        if (who.role !== "staff" && table !== "updates") throw new Error("Operazione non consentita.");
+        var r = Object.assign({ id: uuid(), created_at: new Date().toISOString() }, row);
+        load()[table].push(r); save(); return Object.assign({}, r);
+      },
+      update: async function (table, id, patch) {
+        needStaff();
+        var r = load()[table].find(function (x) { return x.id === id; });
+        if (!r) throw new Error("Elemento non trovato.");
+        Object.assign(r, patch); save(); return table === "profiles" ? strip(r) : Object.assign({}, r);
+      },
+      remove: async function (table, id) {
+        needStaff();
+        var d = load(), kids = { leads: [["lead_events", "lead_id"]], clients: [["projects", "client_id"]], projects: [["milestones", "project_id"], ["tasks", "project_id"], ["updates", "project_id"], ["reports", "project_id"]] };
+        (function drop(t, rid) {
+          (kids[t] || []).forEach(function (k) { d[k[0]].filter(function (x) { return x[k[1]] === rid; }).forEach(function (x) { drop(k[0], x.id); }); });
+          d[t] = d[t].filter(function (x) { return x.id !== rid; });
+        })(table, id);
+        if (table === "clients") d.profiles = d.profiles.filter(function (p) { return p.client_id !== id; });
+        save();
+      },
+      completeClientTask: async function (id, done) {
+        var who = me(), t = load().tasks.find(function (x) { return x.id === id; });
+        if (!t || t.side !== "cliente" || !visible("tasks", t, who)) throw new Error("Operazione non consentita.");
+        t.done = done; t.done_at = done ? new Date().toISOString() : null; save(); return Object.assign({}, t);
+      },
+      createUser: async function (u) {
+        needStaff();
+        if (load().profiles.some(function (p) { return p.email.toLowerCase() === u.email.toLowerCase(); })) throw new Error("Esiste già un accesso con questa email.");
+        var p = { id: uuid(), email: u.email, password: u.password, full_name: u.full_name, role: u.role, client_id: u.client_id || null };
+        load().profiles.push(p); save(); return strip(p);
+      },
+      resetPassword: async function (userId, pw) { needStaff(); load().profiles.find(function (p) { return p.id === userId; }).password = pw; save(); },
+      deleteUser: async function (userId) { needStaff(); if (userId === me().id) throw new Error("Non puoi rimuovere il tuo stesso accesso."); db.profiles = db.profiles.filter(function (p) { return p.id !== userId; }); save(); },
+      resetDemo: function () { localStorage.removeItem(KEY); localStorage.removeItem(SKEY); db = null; }
+    };
+  }
+
+  /* --------------------------------------------------------- supabase ---- */
+  function supabaseStore() {
+    var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    function ok(res) {
+      if (res.error) {
+        var m = res.error.message || "Errore del server.";
+        if (/Invalid login credentials/i.test(m)) m = "Email o password non corretti.";
+        throw new Error(m);
+      }
+      return res.data;
+    }
+    async function admin(body) {
+      var s = (await sb.auth.getSession()).data.session;
+      var r = await fetch("/api/crm-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (s ? s.access_token : "") }, body: JSON.stringify(body) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error(j.error || "Gestione accessi non disponibile (HTTP " + r.status + "). Controlla le variabili d'ambiente su Vercel.");
+      return j;
+    }
+    return {
+      mode: "supabase",
+      session: async function () {
+        var s = ok(await sb.auth.getSession()).session;
+        if (!s) return null;
+        var profile = ok(await sb.from("profiles").select("*").eq("id", s.user.id).maybeSingle());
+        return { user: { id: s.user.id, email: s.user.email }, profile: profile || { id: s.user.id, email: s.user.email, role: "pending", full_name: "" } };
+      },
+      signIn: async function (email, password) { ok(await sb.auth.signInWithPassword({ email: String(email).trim(), password: password })); },
+      signOut: async function () { await sb.auth.signOut(); },
+      changePassword: async function (pw) { ok(await sb.auth.updateUser({ password: pw })); },
+      list: async function (table) { return ok(await sb.from(table).select("*").limit(5000)); },
+      insert: async function (table, row) { return ok(await sb.from(table).insert(row).select().single()); },
+      update: async function (table, id, patch) { return ok(await sb.from(table).update(patch).eq("id", id).select().single()); },
+      remove: async function (table, id) { ok(await sb.from(table).delete().eq("id", id)); },
+      completeClientTask: async function (id, done) { return ok(await sb.rpc("complete_client_task", { task_id: id, is_done: done })); },
+      createUser: async function (u) { return (await admin(Object.assign({ action: "create" }, u))).profile; },
+      resetPassword: async function (userId, pw) { await admin({ action: "reset", user_id: userId, password: pw }); },
+      deleteUser: async function (userId) { await admin({ action: "delete", user_id: userId }); }
+    };
+  }
+
+  CRM.uuid = uuid;
+  CRM.store = live ? supabaseStore() : demoStore();
+})();

@@ -1,0 +1,108 @@
+# Varco CRM
+
+CRM interno e portale clienti, sulla stessa area riservata: `https://varcoagency.it/crm`.
+Chi entra con un account del team vede il CRM; chi entra con le credenziali da
+cliente vede solo i propri progetti.
+
+Come il resto del sito è HTML, CSS e JavaScript senza build. I dati stanno su
+Supabase (Postgres + login); i permessi li applica il database, non il browser.
+
+## Cosa c'è dentro
+
+**Per il team**
+
+- **Lead** — funnel a colonne sul metodo Varco (Nuovo → Contattato → Audit fissato →
+  Audit fatto → Preventivo inviato → Trattativa → Vinto / Perso), da trascinare.
+  Ogni lead ha fonte (**Ads**, **PR**, **Organico**), canale (piattaforma, tipo di
+  passaparola, quale social o email), dettaglio (campagna, chi l'ha presentato, quale
+  post), servizi di interesse, valore stimato, prossimo passo con data e cronologia
+  di chiamate, email, incontri e cambi di fase. Motivo obbligatorio quando si perde.
+- **Converti in cliente** — crea la scheda cliente e un progetto per ogni servizio
+  venduto, con le fasi tipiche di quel servizio già pronte.
+- **Clienti** — filtrabili per servizio. Per ogni progetto: fasi con stato e data,
+  scadenze (a carico nostro o attese dal cliente, visibili o interne),
+  aggiornamenti (pubblici o note interne), report mensili con i numeri.
+- **Scadenze** — un elenco unico di follow-up, fasi, consegne e cose attese dai
+  clienti, con quelle in ritardo in cima.
+- **Statistiche** — funnel, conversione e valore vinto per fonte e per canale,
+  servizi più richiesti, motivi di perdita, tempo medio di chiusura.
+- **Accesso cliente** — genera le credenziali da mandare al cliente; "Vedi come il
+  cliente" mostra l'anteprima esatta del suo portale.
+
+**Per il cliente**
+
+- A che punto siamo: percentuale, fase attuale, consegna prevista, tutte le fasi.
+- "Cosa ci serve da te": le scadenze a suo carico, che può spuntare da solo.
+- Aggiornamenti del team e una casella per scrivere domande.
+- Report e statistiche (solo se il servizio li include): numeri del mese,
+  variazione sul mese prima e andamento degli ultimi sei mesi.
+
+Non vede mai: lead, altri clienti, note interne, scadenze interne, report in bozza.
+
+## Modalità demo
+
+Finché `crm/js/config.js` è vuoto il CRM gira in demo: dati di esempio salvati nel
+browser di chi lo apre, due pulsanti per entrare come team o come cliente. Serve per
+provarlo; non è condiviso tra persone e non protegge niente.
+
+## Attivarlo davvero (una volta sola, ~20 minuti)
+
+1. **Crea il progetto** su [supabase.com](https://supabase.com) (piano gratuito,
+   regione EU — es. Francoforte — per tenere i dati nell'Unione Europea).
+2. **Crea le tabelle**: SQL Editor → incolla tutto `supabase/schema.sql` → Run.
+3. **Spegni le registrazioni libere**: Authentication → Sign In / Providers →
+   disattiva "Allow new users to sign up". Gli accessi li crea solo il team.
+4. **Crea il primo utente del team**: Authentication → Users → Add user (email,
+   password, "Auto Confirm User"). Poi nel SQL Editor:
+
+   ```sql
+   update public.profiles set role = 'staff', full_name = 'Il tuo nome'
+    where email = 'tua@email.it';
+   ```
+
+5. **Collega il sito**: Project Settings → API. Copia in `crm/js/config.js`:
+   - `supabaseUrl` ← Project URL
+   - `supabaseAnonKey` ← chiave **anon / publishable** (è pubblica per costruzione)
+6. **Collega la gestione accessi**: su Vercel → Project Settings → Environment
+   Variables aggiungi
+   - `SUPABASE_URL` ← lo stesso Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` ← chiave **service_role / secret**
+
+   Questa seconda chiave scavalca tutti i permessi: sta solo su Vercel, mai in un
+   file del repository. La usa `api/crm-users.js`, e solo dopo aver verificato che
+   chi chiama sia del team.
+7. Commit, push, deploy. Apri `/crm`, entra con l'utente del punto 4. Colleghi e
+   clienti da qui in poi si creano dal CRM.
+
+Dopo il primo deploy conviene aprire `/crm` con la console del browser aperta: se la
+Content-Security-Policy blocca qualcosa lo dice lì, con il nome dell'origine.
+
+## File
+
+| File | Cosa fa |
+| --- | --- |
+| `crm/index.html` | Unica pagina; `noindex`. |
+| `crm/js/config.js` | URL e chiave pubblica di Supabase. Vuoto = demo. |
+| `crm/js/data.js` | Servizi, fasi tipo, metriche tipo, fasi del funnel, fonti e canali; dati demo. **Per cambiare fasi o canali si tocca solo questo file.** |
+| `crm/js/store.js` | Accesso ai dati: adattatore demo e adattatore Supabase. |
+| `crm/js/app.js` | Interfaccia. |
+| `crm/js/vendor/supabase.js` | Libreria Supabase ospitata in locale (la CSP non ammette CDN). |
+| `api/crm-users.js` | Funzione Vercel: crea, reimposta e rimuove gli accessi. |
+| `supabase/schema.sql` | Tabelle, funzioni e Row Level Security. Rieseguibile. |
+
+Aggiungere una fase al funnel richiede anche di aggiornare il vincolo `check` sulla
+colonna `leads.stage` in `schema.sql`.
+
+## Limiti noti
+
+- **Password dimenticata**: non c'è il recupero via email. La reimposta il team
+  (Accesso cliente → Nuova password) e la comunica al cliente.
+- **Report**: si collegano con un link (PDF su Drive, Looker Studio…) e si inseriscono
+  i numeri a mano. Non c'è caricamento di file né importazione automatica da Meta o
+  Google.
+- **Notifiche**: nessuna email automatica quando il cliente scrive o spunta una
+  scadenza; si vede entrando nel CRM.
+- **Hosting**: la gestione accessi è una funzione Vercel. Su hosting solo-Apache il
+  resto funziona, ma gli utenti andrebbero creati a mano da Supabase.
+- **Privacy**: quando il CRM contiene dati veri, Supabase va aggiunto tra i
+  responsabili del trattamento in `legal/privacy.html` (punto 4), accanto a Vercel.

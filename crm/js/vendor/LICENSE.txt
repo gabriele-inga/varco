@@ -1,0 +1,15 @@
+LIBRERIE DI TERZE PARTI OSPITATE IN LOCALE
+==========================================
+
+  supabase.js
+      @supabase/supabase-js 2.121.0 (build UMD, dist/umd/supabase.js)
+      Copyright (c) 2020 Supabase — licenza MIT
+      https://github.com/supabase/supabase-js
+
+Usata da crm/js/store.js per parlare con il database del CRM (login e dati).
+In modalita' demo viene caricata ma non usata.
+
+Perche' e' qui e non su un CDN: la Content-Security-Policy di /crm dichiara
+script-src 'self'. Per aggiornarla:
+    npm pack @supabase/supabase-js@2
+    (estrai e copia package/dist/umd/supabase.js su questo file)

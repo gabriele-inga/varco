@@ -10,6 +10,7 @@
 *.md
 README.txt
 prompts/
+supabase/
 ds-bundle/
 tools/
 
