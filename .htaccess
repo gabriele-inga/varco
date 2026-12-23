@@ -25,13 +25,17 @@ ErrorDocument 404 /404.html
   # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
   # Content-Security-Policy. Le origini elencate sono esattamente quelle che
-  # il sito usa: dal 2026-09-17 resta solo il POST del modulo verso Formspree.
+  # il sito usa. Dal 2026-12-23 il modulo di contatto non va piu' a Formspree:
+  # viene inviato a /api/contatto, sulla stessa origine, e connect-src e
+  # form-action non escono piu' dal sito. ATTENZIONE: /api/contatto e' una
+  # funzione Vercel (api/contatto.js). Su Apache non esiste: finche' non se ne
+  # scrive una versione PHP, su questo hosting il modulo non invia niente.
   # I font stavano su fonts.googleapis.com / fonts.gstatic.com; ora sono in
   # assets/fonts/, quindi le due eccezioni sono state tolte e style-src e
   # font-src non escono piu' dall'origine del sito.
   # 'unsafe-inline' sugli script serve per lo skeleton di caricamento e per i
   # blocchi JSON-LD, entrambi inline nell'head di ogni pagina.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://formspree.io; form-action 'self' https://formspree.io; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 </IfModule>
 
 # ---- Host e schema canonici -------------------------------------------
@@ -81,7 +85,7 @@ ErrorDocument 404 /404.html
 # conversazione avviata non sono documentate e non si vedono a widget fermo.
 <FilesMatch "^agente-vocale\.html$">
   <IfModule mod_headers.c>
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://dashboard.retellai.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://dashboard.retellai.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dashboard.retellai.com; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://formspree.io https://api.retellai.com https://dashboard.retellai.com wss://api.retellai.com; form-action 'self' https://formspree.io; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://dashboard.retellai.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://dashboard.retellai.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dashboard.retellai.com; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://api.retellai.com https://dashboard.retellai.com wss://api.retellai.com; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
   </IfModule>
 </FilesMatch>
 
