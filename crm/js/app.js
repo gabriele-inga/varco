@@ -459,9 +459,21 @@
     return '<header class="head"><div><h1>Clienti</h1><p class="dim">Divisi per servizio: ogni servizio attivo è un progetto con le sue fasi.</p></div><button class="btn" data-act="newClient">' + ico("plus") + 'Nuovo cliente</button></header><div class="filterchips">' + chips + "</div>" +
       (clients.length ? '<div class="cgrid">' + clients.map(function (c) {
         var ps = projects.filter(function (p) { return p.client_id === c.id && (!u.cService || p.service === u.cService); });
-        return '<a class="ccard" href="#/clienti/' + c.id + '"><h2>' + esc(c.company || c.name) + '</h2><p class="dim">' + esc(c.company ? c.name : c.email) + "</p>" +
-          (ps.length ? "<ul>" + ps.map(function (p) { var ph = currentPhase(p.id); return '<li><div class="pl-top"><span>' + esc(svc(p.service).label) + '</span><span class="dim">' + (p.status === "completato" ? "Completato" : p.status === "in_pausa" ? "In pausa" : ph ? esc(ph.title) : "") + "</span></div>" + bar(progress(p.id)) + "</li>"; }).join("") + "</ul>" : '<p class="dim small">Nessun progetto ancora.</p>') + "</a>";
+        return '<div class="ccard"><a class="cmain" href="#/clienti/' + c.id + '"><h2>' + esc(c.company || c.name) + '</h2><p class="dim">' + esc(c.company ? c.name : c.email) + "</p>" +
+          (ps.length ? "<ul>" + ps.map(function (p) { var ph = currentPhase(p.id); return '<li><div class="pl-top"><span>' + esc(svc(p.service).label) + '</span><span class="dim">' + (p.status === "completato" ? "Completato" : p.status === "in_pausa" ? "In pausa" : ph ? esc(ph.title) : "") + "</span></div>" + bar(progress(p.id)) + "</li>"; }).join("") + "</ul>" : '<p class="dim small">Nessun progetto ancora.</p>') + "</a>" + clientLinks(c, ps.map(function (p) { return p.service; })) + "</div>";
       }).join("") + "</div>" : empty(T("clients").length ? "Nessun cliente con questo servizio." : "Ancora nessun cliente. Converti un lead vinto oppure aggiungine uno a mano."));
+  }
+  /* Link del cliente. Accetta l'indirizzo intero oppure, per i social, il solo
+     nome del profilo; restituisce sempre un http(s) o stringa vuota. */
+  function linkUrl(def, v) {
+    v = String(v || "").trim(); if (!v) return "";
+    if (!/^https?:\/\//i.test(v)) v = def[2] && (v.charAt(0) === "@" || !/\/|^www\./i.test(v)) ? def[2] + encodeURIComponent(v.replace(/^@/, "")) : "https://" + v;
+    try { var u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.indexOf(".") > 0 ? u.href : ""; } catch (e) { return ""; }
+  }
+  function clientLinks(c, services) {
+    var l = c.links || {}, defs = CRM.CLIENT_LINKS.filter(function (d) { return linkUrl(d, l[d[0]]); });
+    if (services) defs.sort(function (a, b) { var r = function (d) { return d[3].some(function (s) { return services.indexOf(s) >= 0; }) ? 0 : 1; }; return r(a) - r(b); });
+    return defs.length ? '<div class="clinks">' + defs.map(function (d) { return '<a href="' + esc(linkUrl(d, l[d[0]])) + '" target="_blank" rel="noopener noreferrer">' + d[1] + " ↗</a>"; }).join("") + "</div>" : "";
   }
   function projTabs(pid) { return [["avanzamento", "Avanzamento"], ["scadenze", "Scadenze"], ["aggiornamenti", "Aggiornamenti"], ["report", "Report"]].map(function (t) { return '<button role="tab" data-act="tab" data-pid="' + pid + '" data-v="' + t[0] + '" aria-selected="' + ((S.ui.tab[pid] || "avanzamento") === t[0]) + '">' + t[1] + tabCount(pid, t[0]) + "</button>"; }).join(""); }
   function tabCount(pid, t) {
@@ -473,7 +485,7 @@
     var ps = T("projects").filter(function (p) { return p.client_id === id; }).sort(by("created_at"));
     var sel = ps.find(function (p) { return p.id === S.ui.proj[id]; }) || ps[0];
     var acc = T("profiles").filter(function (p) { return p.client_id === id; }).length;
-    var html = '<a class="back" href="#/clienti">' + ico("back") + 'Clienti</a><header class="head"><div><h1>' + esc(c.company || c.name) + '</h1><p class="dim">' + [c.company ? esc(c.name) : "", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>" : "", c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + "</a>" : "", c.source && CRM.SOURCES[c.source] ? "arrivato da " + CRM.SOURCES[c.source].label : ""].filter(Boolean).join(" · ") + "</p>" + (c.notes ? '<p class="note">' + esc(c.notes) + "</p>" : "") + "</div>" +
+    var html = '<a class="back" href="#/clienti">' + ico("back") + 'Clienti</a><header class="head"><div><h1>' + esc(c.company || c.name) + '</h1><p class="dim">' + [c.company ? esc(c.name) : "", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>" : "", c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + "</a>" : "", c.source && CRM.SOURCES[c.source] ? "arrivato da " + CRM.SOURCES[c.source].label : ""].filter(Boolean).join(" · ") + "</p>" + clientLinks(c, ps.map(function (p) { return p.service; })) + (c.notes ? '<p class="note">' + esc(c.notes) + "</p>" : "") + "</div>" +
       '<div class="row wrap"><a class="btn ghost" href="#/anteprima/' + id + '">Vedi come il cliente</a><button class="btn ghost" data-act="access" data-id="' + id + '">Accesso cliente' + (acc ? ' <span class="count ok">' + acc + "</span>" : "") + '</button><button class="btn ghost" data-act="editClient" data-id="' + id + '">Modifica</button></div></header>';
     html += '<div class="ptabs">' + ps.map(function (p) { return '<button data-act="proj" data-cid="' + id + '" data-pid="' + p.id + '" aria-pressed="' + (sel && sel.id === p.id) + '"><span>' + esc(svc(p.service).label) + '</span><span class="mono">' + progress(p.id) + "%</span></button>"; }).join("") + '<button class="add" data-act="newProject" data-id="' + id + '">+ Servizio</button></div>';
     if (!sel) return html + empty('Nessun servizio attivo per questo cliente. Aggiungine uno con "+ Servizio": le fasi tipiche vengono create da sole.');
@@ -767,7 +779,13 @@
   function simpleForm(title, name, id, fieldsHtml, btn, delAct) {
     return "<h2>" + title + '</h2><form class="form" data-form="' + name + '" data-id="' + (id || "") + '">' + fieldsHtml + '<div class="actions">' + (delAct ? '<button type="button" class="link bad" data-act="' + delAct + '" data-id="' + id + '">Elimina</button>' : "") + '<button type="button" class="btn ghost" data-act="close">Annulla</button><button class="btn">' + (btn || "Salva") + "</button></div></form>";
   }
-  function clientForm(c) { c = c || {}; return simpleForm(c.id ? "Modifica cliente" : "Nuovo cliente", "client", c.id, '<div class="g2">' + field("Azienda", input("company", c.company)) + field("Referente *", input("name", c.name, "required")) + field("Email", input("email", c.email, 'type="email"')) + field("Telefono", input("phone", c.phone, 'type="tel"')) + "</div>" + field("Note interne", '<textarea name="notes" rows="3">' + esc(c.notes) + "</textarea>"), null, c.id ? "delClient" : null); }
+  function clientLinkFields(c) {
+    var l = c.links || {}, mine = c.id ? T("projects").filter(function (p) { return p.client_id === c.id; }).map(function (p) { return p.service; }) : [];
+    var useful = function (d) { return d[3].some(function (s) { return mine.indexOf(s) >= 0; }); };
+    var defs = CRM.CLIENT_LINKS.slice().sort(function (a, b) { return (useful(a) ? 0 : 1) - (useful(b) ? 0 : 1); });
+    return '<fieldset class="linkset"><legend>Link <span class="dim small">— compaiono sulla card del cliente. Per i social basta il nome del profilo.</span></legend><div class="g2">' + defs.map(function (d) { return field(d[1] + (useful(d) ? " · utile per i suoi servizi" : ""), input("link_" + d[0], l[d[0]], 'placeholder="' + (d[2] ? "@nomeprofilo o indirizzo" : "esempio.it") + '" inputmode="url"')); }).join("") + "</div></fieldset>";
+  }
+  function clientForm(c) { c = c || {}; return simpleForm(c.id ? "Modifica cliente" : "Nuovo cliente", "client", c.id, '<div class="g2">' + field("Azienda", input("company", c.company)) + field("Referente *", input("name", c.name, "required")) + field("Email", input("email", c.email, 'type="email"')) + field("Telefono", input("phone", c.phone, 'type="tel"')) + "</div>" + clientLinkFields(c) + field("Note interne", '<textarea name="notes" rows="3">' + esc(c.notes) + "</textarea>"), null, c.id ? "delClient" : null); }
   function projectForm(p, cid) {
     var isNew = !p; p = p || { status: "attivo", service: CRM.SERVICES[0].id };
     return simpleForm(isNew ? "Aggiungi un servizio" : "Modifica progetto", isNew ? "projectNew" : "project", isNew ? cid : p.id,
@@ -907,7 +925,10 @@
       await upd("leads", l.id, { client_id: c.id }); await setStage(get("leads", l.id), "vinto");
       closeModal(); location.hash = "#/clienti/" + c.id; toast("Cliente creato.");
     },
-    client: async function (v, form) { var id = form.dataset.id, row = { name: v.name.trim(), company: v.company.trim(), email: v.email.trim(), phone: v.phone.trim(), notes: v.notes.trim() }; if (id) await upd("clients", id, row); else { var c = await ins("clients", Object.assign(row, { lead_id: null, source: null, channel: null })); location.hash = "#/clienti/" + c.id; } closeModal(); },
+    client: async function (v, form) { var id = form.dataset.id, row = { name: v.name.trim(), company: v.company.trim(), email: v.email.trim(), phone: v.phone.trim(), notes: v.notes.trim(), links: {} };
+      var bad = []; CRM.CLIENT_LINKS.forEach(function (d) { var raw = (v["link_" + d[0]] || "").trim(); if (!raw) return; var u = linkUrl(d, raw); if (u) row.links[d[0]] = u; else bad.push(d[1]); });
+      if (bad.length) throw new Error("Link non valido: " + bad.join(", ") + ".");
+      if (id) await upd("clients", id, row); else { var c = await ins("clients", Object.assign(row, { lead_id: null, source: null, channel: null })); location.hash = "#/clienti/" + c.id; } closeModal(); },
     projectNew: async function (v, form) { var p = await createProject(form.dataset.id, v.service, v.title.trim()); S.ui.proj[form.dataset.id] = p.id; closeModal(); },
     project: async function (v, form) { await upd("projects", form.dataset.id, { title: v.title.trim(), start_date: v.start_date || null, due_date: v.due_date || null, summary: v.summary.trim() }); closeModal(); },
     phaseAdd: async function (v, form) { var ms = T("milestones").filter(function (m) { return m.project_id === form.dataset.id; }); await ins("milestones", { project_id: form.dataset.id, title: v.title.trim(), position: ms.reduce(function (a, m) { return Math.max(a, m.position + 1); }, 0), status: "da_fare", due_date: null, done_at: null }); },

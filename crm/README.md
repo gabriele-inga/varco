@@ -40,6 +40,10 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
 - **Clienti** — filtrabili per servizio. Per ogni progetto: fasi con stato e data,
   scadenze (a carico nostro o attese dal cliente, visibili o interne),
   aggiornamenti (pubblici o note interne), report mensili con i numeri.
+  Sulla card e nella pagina del cliente compaiono i **link** impostati da
+  "Modifica": sito, web app, Instagram, Facebook, TikTok, LinkedIn, YouTube, altro.
+  Per i social basta il nome del profilo; vengono per primi i link più utili per
+  i servizi attivi di quel cliente. Il cliente, nel suo portale, non li vede.
 - **Foto** — si caricano su una fase ("+ Foto": stato del lavoro, bozze, prima e
   dopo) e nei messaggi ("Allega foto"). Vengono ridotte nel browser prima
   dell'invio (lato lungo 1600 px, JPEG) e perdono i dati EXIF, posizione compresa.
