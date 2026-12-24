@@ -910,7 +910,7 @@
   var F = {
     login: async function (v) { await store.signIn(v.email, v.password); await enter(); },
     lead: async function (v, form) {
-      var id = form.dataset.id, row = { name: v.name.trim(), company: v.company.trim(), email: v.email.trim(), phone: v.phone.trim(), source: v.source, channel: v.channel, source_detail: v.source_detail.trim(), services: v.services, value: v.value === "" ? null : Number(v.value), next_action: v.next_action.trim(), next_action_date: v.next_action_date || null, notes: v.notes.trim() };
+      var id = form.dataset.id, row = { name: v.name.trim(), company: v.company.trim(), email: v.email.trim(), phone: v.phone.trim(), source: v.source, channel: v.channel, source_detail: v.source_detail.trim(), services: keepOrder(id && get("leads", id).services, v.services), value: v.value === "" ? null : Number(v.value), next_action: v.next_action.trim(), next_action_date: v.next_action_date || null, notes: v.notes.trim() };
       if (id) await upd("leads", id, row);
       else { var l = await ins("leads", Object.assign(row, { stage: "nuovo", stage_changed_at: new Date().toISOString(), lost_reason: "", lost_from: null, client_id: null })); await ins("lead_events", { lead_id: l.id, kind: "nota", body: "Lead creato — " + CRM.SOURCES[l.source].label + (l.channel ? " · " + chanLabel(l) : ""), author_name: S.me.full_name || S.me.email }); }
       closeModal(); if (id) openLead(id); toast(id ? "Lead aggiornato." : "Lead aggiunto.");
@@ -944,7 +944,7 @@
       closeModal(); toast(row.published ? "Report pubblicato." : "Bozza salvata.");
     },
     prospect: async function (v, form) {
-      var id = form.dataset.id, row = { company: v.company.trim(), website: v.website.trim(), sector: v.sector.trim(), city: v.city.trim(), province: v.province.trim().toUpperCase(), score: v.score ? Math.min(5, Math.max(1, Math.round(+v.score))) : null, contact_name: v.contact_name.trim(), phone: v.phone.trim(), email: v.email.trim(), instagram: v.instagram.trim(), facebook: v.facebook.trim(), linkedin: v.linkedin.trim(), services: v.services, channel: v.channel, video_url: v.video_url.trim(), research: v.research.trim(), angle: v.angle.trim(), notes: v.notes.trim() };
+      var id = form.dataset.id, row = { company: v.company.trim(), website: v.website.trim(), sector: v.sector.trim(), city: v.city.trim(), province: v.province.trim().toUpperCase(), score: v.score ? Math.min(5, Math.max(1, Math.round(+v.score))) : null, contact_name: v.contact_name.trim(), phone: v.phone.trim(), email: v.email.trim(), instagram: v.instagram.trim(), facebook: v.facebook.trim(), linkedin: v.linkedin.trim(), services: keepOrder(id && get("prospects", id).services, v.services), channel: v.channel, video_url: v.video_url.trim(), research: v.research.trim(), angle: v.angle.trim(), notes: v.notes.trim() };
       if (id) await upd("prospects", id, row); else id = (await ins("prospects", Object.assign(row, { status: "trovato", message: "", followup_message: "", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, discard_reason: "", region: "", tiktok: "", has_site: null, site_notes: "", social: {}, ads_active: null, ads_count: null, google_reviews: null, google_rating: null, service_fit: {}, checked_at: null }))).id;
       closeModal(); openProspect(id);
     },
@@ -1031,6 +1031,11 @@
     projStatus: function (el) { run(function () { return upd("projects", el.dataset.id, { status: el.value }); }); },
     reportsIncl: function (el) { run(function () { return upd("projects", el.dataset.id, { reports_included: el.checked }); }); }
   };
+  /* Il primo servizio è quello principale: salvando una scheda esistente l'ordine già salvato resta, i servizi nuovi vanno in coda. */
+  function keepOrder(saved, picked) {
+    var kept = (saved || []).filter(function (x) { return picked.indexOf(x) >= 0; });
+    return kept.concat(picked.filter(function (x) { return kept.indexOf(x) < 0; }));
+  }
   function values(form) {
     var fd = new FormData(form), v = { services: [] };
     fd.forEach(function (val, key) { if (key === "services") v.services.push(val); else if (key in v) v[key] = [].concat(v[key], val); else v[key] = val; });
