@@ -70,6 +70,17 @@
   /* Outreach: dal nome trovato dall'agente fino alla risposta. L'invio lo fa
      sempre una persona: il CRM prepara, non spedisce. */
   CRM.PROSPECT_STAGES = [["trovato", "Trovato"], ["revisione", "Da rivedere"], ["pronto", "Pronto da inviare"], ["inviato", "Inviato"], ["followup", "Follow-up inviato"], ["risposta", "Ha risposto"], ["scartato", "Scartato"]];
+  /* Link utili del cliente: [chiave, etichetta, base per chi scrive solo il nome profilo, servizi per cui e' il link piu' utile] */
+  CRM.CLIENT_LINKS = [
+    ["sito", "Sito", "", ["web-design", "ottimizzazione-sito", "seo", "chatbot"]],
+    ["webapp", "Web app", "", ["web-app"]],
+    ["instagram", "Instagram", "https://www.instagram.com/", ["social-media-marketing", "campagne-ads", "video-ai"]],
+    ["facebook", "Facebook", "https://www.facebook.com/", ["social-media-marketing", "campagne-ads"]],
+    ["tiktok", "TikTok", "https://www.tiktok.com/@", ["social-media-marketing", "video-ai"]],
+    ["linkedin", "LinkedIn", "https://www.linkedin.com/company/", ["social-media-marketing"]],
+    ["youtube", "YouTube", "https://www.youtube.com/@", ["video-ai"]],
+    ["altro", "Altro", "", []]
+  ];
   CRM.SOCIALS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["linkedin", "LinkedIn"]];
   CRM.SOCIAL_LEVELS = ["Assente", "Fermo", "Attivo ma irregolare", "Attivo e curato"];
   CRM.OUT_CHANNELS = [["email", "Email"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["whatsapp", "WhatsApp"], ["telefono", "Telefono"]];
@@ -121,7 +132,7 @@
       [[-20, "fase", "Fase: Preventivo inviato → Perso (Prezzo)"]]);
 
     db.clients.push(
-      { id: "c-1", created_at: ts(-60), name: "Marta Colombo", company: "Colombo Interni", email: "marta@colombointerni.example", phone: "+39 335 2223334", notes: "Preferisce WhatsApp. Chiude il venerdì pomeriggio.", lead_id: null, source: "organico", channel: "linkedin" },
+      { id: "c-1", created_at: ts(-60), name: "Marta Colombo", company: "Colombo Interni", email: "marta@colombointerni.example", phone: "+39 335 2223334", notes: "Preferisce WhatsApp. Chiude il venerdì pomeriggio.", lead_id: null, source: "organico", channel: "linkedin", links: { sito: "https://colombointerni.example/", instagram: "https://www.instagram.com/colombointerni" } },
       { id: "c-2", created_at: ts(-120), name: "Davide Neri", company: "Neri Immobiliare", email: "davide@neriimmobiliare.example", phone: "+39 339 4445556", notes: "", lead_id: null, source: "pr", channel: "network" }
     );
 
