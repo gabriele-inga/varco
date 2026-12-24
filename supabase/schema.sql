@@ -231,6 +231,21 @@ create table if not exists public.prospects (
   discard_reason   text not null default ''
 );
 create index if not exists prospects_status_idx on public.prospects (status);
+-- Scheda digitale raccolta dall'agente di ricerca: serve a scegliere chi
+-- contattare e a distribuire i prospect su tutti i servizi.
+alter table public.prospects add column if not exists province       text not null default '';
+alter table public.prospects add column if not exists region         text not null default '';
+alter table public.prospects add column if not exists tiktok         text not null default '';
+alter table public.prospects add column if not exists has_site       boolean;               -- null = non verificato
+alter table public.prospects add column if not exists site_notes     text not null default '';
+alter table public.prospects add column if not exists social         jsonb not null default '{}';  -- { instagram: { followers, level 0-3, last_post }, ... }
+alter table public.prospects add column if not exists ads_active     boolean;               -- null = non verificato
+alter table public.prospects add column if not exists ads_count      int;
+alter table public.prospects add column if not exists google_reviews int;
+alter table public.prospects add column if not exists google_rating  numeric;
+alter table public.prospects add column if not exists score          int check (score between 1 and 5);
+alter table public.prospects add column if not exists service_fit    jsonb not null default '{}';  -- { "seo": 4, "chatbot": 2, ... } da 1 a 5
+alter table public.prospects add column if not exists checked_at     date;
 
 create index if not exists leads_stage_idx       on public.leads (stage);
 create index if not exists lead_events_lead_idx  on public.lead_events (lead_id);

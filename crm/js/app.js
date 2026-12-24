@@ -357,17 +357,46 @@
     var u = S.ui;
     if (u.pStatus && p.status !== u.pStatus) return false;
     if (u.pService && (p.services || []).indexOf(u.pService) < 0) return false;
-    if (u.pq && (p.company + " " + p.sector + " " + p.city + " " + p.contact_name).toLowerCase().indexOf(u.pq.toLowerCase()) < 0) return false;
+    if (u.pScore && !((p.score || 0) >= +u.pScore)) return false;
+    if (u.pAds && (u.pAds === "si" ? p.ads_active !== true : p.ads_active !== false)) return false;
+    if (u.pSite && (u.pSite === "si" ? p.has_site !== true : p.has_site !== false)) return false;
+    if (u.pq && (p.company + " " + p.sector + " " + p.city + " " + p.province + " " + p.region + " " + p.contact_name).toLowerCase().indexOf(u.pq.toLowerCase()) < 0) return false;
     return true;
   }
   function prospectRows() {
-    var order = CRM.PROSPECT_STAGES.map(function (s) { return s[0]; }), list = T("prospects").filter(prospectMatch).sort(function (a, b) { return order.indexOf(a.status) - order.indexOf(b.status) || a.company.localeCompare(b.company); });
+    var order = CRM.PROSPECT_STAGES.map(function (s) { return s[0]; }), list = T("prospects").filter(prospectMatch).sort(function (a, b) { return order.indexOf(a.status) - order.indexOf(b.status) || (b.score || 0) - (a.score || 0) || a.company.localeCompare(b.company); }), total = list.length; list = list.slice(0, 300);
     if (!T("prospects").length) return empty('Ancora nessun prospect. Aggiungine uno a mano o importa la lista preparata dall\'agente di ricerca con "Importa".');
     if (!list.length) return empty("Nessun prospect corrisponde ai filtri.");
-    return '<div class="tablewrap"><table class="table"><thead><tr><th>Azienda</th><th>Servizi</th><th>Canale</th><th>Video</th><th>Stato</th><th>Follow-up</th></tr></thead><tbody>' + list.map(function (p) {
+    return '<div class="tablewrap"><table class="table"><thead><tr><th>Azienda</th><th>Punti</th><th>Servizi</th><th>Sito · Social · Ads</th><th>Video</th><th>Stato</th><th>Follow-up</th></tr></thead><tbody>' + list.map(function (p) {
       var late = p.status === "inviato" && p.followup_due && p.followup_due <= today();
-      return '<tr tabindex="0" data-act="openProspect" data-id="' + p.id + '"><td><strong>' + esc(p.company) + '</strong><div class="dim">' + esc([p.sector, p.city].filter(Boolean).join(" · ")) + "</div></td><td>" + (p.services || []).map(function (x) { return '<span class="chip">' + esc(svc(x).label) + "</span>"; }).join(" ") + "</td><td>" + esc(outLabel(p.channel)) + "</td><td>" + (p.video_url ? "Sì" : '<span class="dim">—</span>') + '</td><td><span class="badge ps-' + esc(p.status) + '">' + esc(pStage(p.status)) + '</span></td><td class="mono' + (late ? " bad" : "") + '">' + (p.status === "inviato" && p.followup_due ? fmtDate(p.followup_due) + " · " + rel(p.followup_due) : "") + "</td></tr>";
-    }).join("") + "</tbody></table></div>";
+      return '<tr tabindex="0" data-act="openProspect" data-id="' + p.id + '"><td><strong>' + esc(p.company) + '</strong><div class="dim">' + esc([p.sector, p.city + (p.province ? " (" + p.province + ")" : "")].filter(Boolean).join(" · ")) + '</div></td><td class="mono">' + (p.score ? p.score + "/5" : '<span class="dim">—</span>') + "</td><td>" + (p.services || []).map(function (x) { return '<span class="chip">' + esc(svc(x).label) + "</span>"; }).join(" ") + '</td><td class="small">' + digitalLine(p) + "</td><td>" + (p.video_url ? "Sì" : '<span class="dim">—</span>') + '</td><td><span class="badge ps-' + esc(p.status) + '">' + esc(pStage(p.status)) + '</span></td><td class="mono' + (late ? " bad" : "") + '">' + (p.status === "inviato" && p.followup_due ? fmtDate(p.followup_due) + " · " + rel(p.followup_due) : "") + "</td></tr>";
+    }).join("") + "</tbody></table></div>" + (total > list.length ? '<p class="dim small sp">Mostrati i primi ' + list.length + " di " + total + ": restringi con ricerca e filtri.</p>" : "");
+  }
+  function yn(v, yes, no) { return v === true ? yes : v === false ? no : '<span class="dim">?</span>'; }
+  function bestSocial(p) { var best = null; CRM.SOCIALS.forEach(function (s) { var x = (p.social || {})[s[0]]; if (x && (x.level || 0) > 0 && (!best || (x.level || 0) > best.level || ((x.level || 0) === best.level && (x.followers || 0) > (best.followers || 0)))) best = { name: s[1], level: x.level || 0, followers: x.followers }; }); return best; }
+  function digitalLine(p) {
+    var b = bestSocial(p), any = p.has_site != null || p.ads_active != null || Object.keys(p.social || {}).length;
+    if (!any) return '<span class="dim">non analizzato</span>';
+    return "Sito " + yn(p.has_site, "sì", "<strong>no</strong>") + " · " + (b ? esc(b.name) + " " + b.level + "/3" : "social <strong>no</strong>") + " · Ads " + yn(p.ads_active, "sì", "no");
+  }
+  /* Quanti prospect ha ogni servizio: serve a non concentrare tutto su due o
+     tre servizi, visto che l'obiettivo e' un caso studio per ciascuno. */
+  function coverage() {
+    var all = T("prospects").filter(function (p) { return p.status !== "scartato"; }), max = 1;
+    var rows = CRM.SERVICES.map(function (s) { var a = all.filter(function (p) { return (p.services || [])[0] === s.id; }).length, b = all.filter(function (p) { return (p.services || []).indexOf(s.id) > 0; }).length; max = Math.max(max, a + b); return { s: s, a: a, b: b }; });
+    return '<details class="card cov"' + (S.ui.pCov ? " open" : "") + '><summary data-act="pCov">Copertura per servizio <span class="dim small">— quanti prospect ha ogni servizio come scelta principale (pieno) o secondaria (chiaro)</span></summary><ul class="hbars wide">' + rows.map(function (r) { return '<li><button class="link" data-act="pSvc" data-v="' + r.s.id + '">' + esc(r.s.label) + '</button><span class="track"><i style="width:' + Math.round(100 * r.a / max) + '%"></i><i class="sec" style="width:' + Math.round(100 * r.b / max) + '%"></i></span><span class="mono">' + r.a + (r.b ? " + " + r.b : "") + "</span></li>"; }).join("") + "</ul></details>";
+  }
+  function digitalBlock(p) {
+    var any = p.has_site != null || p.ads_active != null || p.google_reviews != null || Object.keys(p.social || {}).length || p.score;
+    if (!any) return "";
+    var soc = CRM.SOCIALS.map(function (s) { var x = (p.social || {})[s[0]]; if (!x) return ""; return "<li><span>" + s[1] + "</span><span>" + esc(CRM.SOCIAL_LEVELS[x.level || 0] || "") + (x.followers != null ? " · " + Number(x.followers).toLocaleString("it-IT") + " follower" : "") + (x.last_post ? " · ultimo post " + fmtDate(x.last_post) : "") + "</span></li>"; }).join("");
+    var fit = Object.keys(p.service_fit || {}).filter(function (k) { return CRM.SERVICES.some(function (s) { return s.id === k; }); }).sort(function (a, b) { return p.service_fit[b] - p.service_fit[a]; });
+    return '<section><h3>Scheda digitale' + (p.checked_at ? ' <span class="dim">· verificata il ' + fmtDate(p.checked_at) + "</span>" : "") + '</h3><ul class="dl2">' +
+      (p.score ? "<li><span>Punteggio</span><span><strong>" + p.score + "/5</strong></span></li>" : "") +
+      "<li><span>Sito</span><span>" + yn(p.has_site, "Sì", "No") + (p.site_notes ? " · " + esc(p.site_notes) : "") + "</span></li>" + soc +
+      "<li><span>Inserzioni Meta</span><span>" + yn(p.ads_active, "Attive" + (p.ads_count ? " (" + p.ads_count + ")" : ""), "Nessuna attiva") + "</span></li>" +
+      (p.google_reviews != null ? "<li><span>Google</span><span>" + p.google_reviews + " recensioni" + (p.google_rating ? " · " + String(p.google_rating).replace(".", ",") + " stelle" : "") + "</span></li>" : "") + "</ul>" +
+      (fit.length ? '<p class="label sp">Quanto è adatto a ogni servizio</p><div class="tags">' + fit.map(function (k) { return '<span class="chip">' + esc(svc(k).label) + " " + p.service_fit[k] + "/5</span>"; }).join("") + "</div>" : "") + "</section>";
   }
   function viewProspects() {
     var u = S.ui, all = T("prospects"), n = function (st) { return all.filter(function (p) { return p.status === st; }).length; };
@@ -377,7 +406,10 @@
       '<div class="kpis">' + kpi("Da rivedere", n("revisione"), "video e messaggio da approvare", "revisione") + kpi("Pronti da inviare", n("pronto"), "approvati, in attesa di invio", "pronto") + kpi("Follow-up da fare", due, "inviati, senza risposta", "inviato") + kpi("Risposte", n("risposta"), sent ? Math.round(100 * n("risposta") / sent) + "% dei " + sent + " inviati" : "ancora nessun invio", "risposta") + "</div>" +
       '<div class="toolbar"><input type="search" placeholder="Cerca azienda, settore, città…" value="' + esc(u.pq || "") + '" data-inp="pq" aria-label="Cerca prospect">' +
       '<select data-chg="pStatusSel" aria-label="Filtra per stato">' + opt("", "Tutti gli stati", u.pStatus || "") + CRM.PROSPECT_STAGES.map(function (s) { return opt(s[0], s[1] + " (" + n(s[0]) + ")", u.pStatus || ""); }).join("") + "</select>" +
-      '<select data-chg="pService" aria-label="Filtra per servizio">' + opt("", "Tutti i servizi", u.pService || "") + CRM.SERVICES.map(function (x) { return opt(x.id, x.label, u.pService || ""); }).join("") + '</select></div><div id="prospectBody">' + prospectRows() + "</div>";
+      '<select data-chg="pService" aria-label="Filtra per servizio">' + opt("", "Tutti i servizi", u.pService || "") + CRM.SERVICES.map(function (x) { return opt(x.id, x.label, u.pService || ""); }).join("") + "</select>" +
+      '<select data-chg="pFilter" data-k="pScore" aria-label="Punteggio minimo">' + opt("", "Ogni punteggio", u.pScore || "") + [5, 4, 3].map(function (n) { return opt(String(n), "Da " + n + " in su", u.pScore || ""); }).join("") + "</select>" +
+      '<select data-chg="pFilter" data-k="pSite" aria-label="Sito">' + opt("", "Sito: tutti", u.pSite || "") + opt("no", "Senza sito", u.pSite || "") + opt("si", "Con sito", u.pSite || "") + "</select>" +
+      '<select data-chg="pFilter" data-k="pAds" aria-label="Inserzioni">' + opt("", "Ads: tutti", u.pAds || "") + opt("no", "Non fa ads", u.pAds || "") + opt("si", "Fa ads", u.pAds || "") + "</select></div>" + coverage() + '<div id="prospectBody">' + prospectRows() + "</div>";
   }
   function openProspect(id) { openModal(function () { return prospectDetail(id); }, "drawer"); if (route()[1] !== id) history.replaceState(null, "", "#/prospect/" + id); }
   function prospectDetail(id) {
@@ -397,7 +429,7 @@
       '<div class="row wrap">' + (site ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(site) + '">Apri il sito</a>' : "") + (p.video_url && /^https?:\/\//.test(p.video_url) ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(p.video_url) + '">Guarda il video</a>' : "") + '<button class="btn ghost sm" data-act="editProspect" data-id="' + id + '">Modifica</button><button class="btn ghost sm" data-act="pBrief" data-id="' + id + '">Copia scheda per il video</button></div></header>' +
       '<section><h3>Stato</h3><div class="steps">' + CRM.PROSPECT_STAGES.map(function (x) { return '<button data-act="pStage" data-id="' + id + '" data-to="' + x[0] + '" class="' + (x[0] === st ? "on s-" + (st === "risposta" ? "vinto" : st === "scartato" ? "perso" : st) : "") + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       (lead ? '<a class="btn sm" href="#/lead/' + lead.id + '">Apri il lead</a>' : "") + (st === "scartato" && p.discard_reason ? '<p class="dim small">Motivo: ' + esc(p.discard_reason) + "</p>" : "") + "</section>" + sendBox +
-      '<section><h3>Cosa abbiamo trovato</h3>' + (p.research ? '<p class="pre">' + esc(p.research) + "</p>" : '<p class="dim small">Nessuna ricerca ancora.</p>') + (p.angle ? '<p class="angle"><span class="label">Aggancio</span>' + esc(p.angle) + "</p>" : "") +
+      digitalBlock(p) + '<section><h3>Cosa abbiamo trovato</h3>' + (p.research ? '<p class="pre">' + esc(p.research) + "</p>" : '<p class="dim small">Nessuna ricerca ancora.</p>') + (p.angle ? '<p class="angle"><span class="label">Aggancio</span>' + esc(p.angle) + "</p>" : "") +
       '<div class="tags">' + (p.services || []).map(function (x) { return '<span class="chip">' + esc(svc(x).label) + "</span>"; }).join("") + "</div>" + (p.video_url ? "" : '<p class="dim small sp">Nessun video collegato: incolla il link da Modifica.</p>') + "</section>" +
       '<section><h3>Messaggio</h3><form class="form tight" data-form="pMsg" data-id="' + id + '">' + field("Primo messaggio — via " + esc(outLabel(p.channel)), '<textarea name="message" rows="7" placeholder="Il testo che accompagna il video.">' + esc(p.message) + "</textarea>") + field("Follow-up (qualcosa di nuovo, solo per loro)", '<textarea name="followup_message" rows="4">' + esc(p.followup_message) + "</textarea>") +
       '<div class="actions"><button class="btn ghost sm" name="go" value="save">Salva</button>' + (st === "trovato" ? '<button class="btn sm" name="go" value="review">Salva e manda in revisione</button>' : st === "revisione" ? '<button class="btn sm" name="go" value="approve">Approva</button>' : "") + "</div></form></section>" +
@@ -406,7 +438,7 @@
   }
   function prospectForm(p) {
     p = p || { channel: "email", services: [] };
-    return simpleForm(p.id ? "Modifica prospect" : "Nuovo prospect", "prospect", p.id, '<div class="g2">' + field("Azienda *", input("company", p.company, "required")) + field("Sito", input("website", p.website, 'placeholder="esempio.it"')) + field("Settore", input("sector", p.sector)) + field("Città", input("city", p.city)) + field("Referente", input("contact_name", p.contact_name)) + field("Telefono", input("phone", p.phone, 'type="tel"')) + field("Email", input("email", p.email, 'type="email"')) + field("Instagram", input("instagram", p.instagram, 'placeholder="@profilo"')) + field("Facebook", input("facebook", p.facebook, 'placeholder="nome della pagina"')) + field("LinkedIn", input("linkedin", p.linkedin, 'placeholder="https://www.linkedin.com/company/…"')) + "</div>" +
+    return simpleForm(p.id ? "Modifica prospect" : "Nuovo prospect", "prospect", p.id, '<div class="g2">' + field("Azienda *", input("company", p.company, "required")) + field("Sito", input("website", p.website, 'placeholder="esempio.it"')) + field("Settore", input("sector", p.sector)) + field("Città", input("city", p.city)) + field("Provincia (sigla)", input("province", p.province, 'maxlength="4" placeholder="CN"')) + field("Punteggio (1–5)", input("score", p.score, 'type="number" min="1" max="5"')) + field("Referente", input("contact_name", p.contact_name)) + field("Telefono", input("phone", p.phone, 'type="tel"')) + field("Email", input("email", p.email, 'type="email"')) + field("Instagram", input("instagram", p.instagram, 'placeholder="@profilo"')) + field("Facebook", input("facebook", p.facebook, 'placeholder="nome della pagina"')) + field("LinkedIn", input("linkedin", p.linkedin, 'placeholder="https://www.linkedin.com/company/…"')) + "</div>" +
       '<fieldset><legend>Servizi che potrebbero servirgli</legend><div class="checks">' + CRM.SERVICES.map(function (x) { return '<label><input type="checkbox" name="services" value="' + x.id + '"' + ((p.services || []).indexOf(x.id) >= 0 ? " checked" : "") + "><span>" + x.label + "</span></label>"; }).join("") + "</div></fieldset>" +
       '<div class="g2">' + field("Canale per contattarli", '<select name="channel">' + CRM.OUT_CHANNELS.map(function (c) { return opt(c[0], c[1], p.channel); }).join("") + "</select>") + field("Link al video", input("video_url", p.video_url, 'type="url" placeholder="https://"')) + "</div>" +
       field("Cosa abbiamo trovato", '<textarea name="research" rows="4">' + esc(p.research) + "</textarea>") + field("Aggancio: perché proprio loro", input("angle", p.angle)) + field("Note interne", '<textarea name="notes" rows="2">' + esc(p.notes) + "</textarea>"));
@@ -791,6 +823,8 @@
     editReport: function (d) { var r = get("reports", d.id); openModal(function () { return reportForm(r, get("projects", r.project_id)); }); },
     delReport: function (d) { confirmDo("Eliminare questo report?", async function () { closeModal(); await del("reports", d.id); }); },
     pStatus: function (d) { S.ui.pStatus = S.ui.pStatus === d.v ? "" : d.v; render(); },
+    pCov: function () { S.ui.pCov = !S.ui.pCov; render(); },
+    pSvc: function (d) { S.ui.pService = S.ui.pService === d.v ? "" : d.v; S.ui.pCov = true; render(); },
     newProspect: function () { openModal(function () { return prospectForm(); }); },
     editProspect: function (d) { openModal(function () { return prospectForm(get("prospects", d.id)); }); },
     openProspect: function (d) { openProspect(d.id); },
@@ -889,8 +923,8 @@
       closeModal(); toast(row.published ? "Report pubblicato." : "Bozza salvata.");
     },
     prospect: async function (v, form) {
-      var id = form.dataset.id, row = { company: v.company.trim(), website: v.website.trim(), sector: v.sector.trim(), city: v.city.trim(), contact_name: v.contact_name.trim(), phone: v.phone.trim(), email: v.email.trim(), instagram: v.instagram.trim(), facebook: v.facebook.trim(), linkedin: v.linkedin.trim(), services: v.services, channel: v.channel, video_url: v.video_url.trim(), research: v.research.trim(), angle: v.angle.trim(), notes: v.notes.trim() };
-      if (id) await upd("prospects", id, row); else id = (await ins("prospects", Object.assign(row, { status: "trovato", message: "", followup_message: "", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, discard_reason: "" }))).id;
+      var id = form.dataset.id, row = { company: v.company.trim(), website: v.website.trim(), sector: v.sector.trim(), city: v.city.trim(), province: v.province.trim().toUpperCase(), score: v.score ? Math.min(5, Math.max(1, Math.round(+v.score))) : null, contact_name: v.contact_name.trim(), phone: v.phone.trim(), email: v.email.trim(), instagram: v.instagram.trim(), facebook: v.facebook.trim(), linkedin: v.linkedin.trim(), services: v.services, channel: v.channel, video_url: v.video_url.trim(), research: v.research.trim(), angle: v.angle.trim(), notes: v.notes.trim() };
+      if (id) await upd("prospects", id, row); else id = (await ins("prospects", Object.assign(row, { status: "trovato", message: "", followup_message: "", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, discard_reason: "", region: "", tiktok: "", has_site: null, site_notes: "", social: {}, ads_active: null, ads_count: null, google_reviews: null, google_rating: null, service_fit: {}, checked_at: null }))).id;
       closeModal(); openProspect(id);
     },
     pMsg: async function (v, form, btn) {
@@ -905,18 +939,24 @@
       if (data && !Array.isArray(data) && Array.isArray(data.prospects)) data = data.prospects;
       if (!Array.isArray(data)) throw new Error("Mi aspetto un elenco: [ { \"company\": … }, … ]");
       var have = {}, ok = 0, skip = 0, str = function (x) { return x == null ? "" : String(x).trim().slice(0, 4000); };
-      T("prospects").forEach(function (p) { have[p.company.toLowerCase()] = 1; });
+      var host = function (w) { return String(w || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, ""); }, sites = {};
+      var num = function (x, lo, hi) { x = Number(x); return x == null || isNaN(x) || x < lo || x > hi ? null : x; }, bool = function (x) { return x === true || x === false ? x : null; }, day = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x || "") ? x : null; };
+      T("prospects").forEach(function (p) { have[p.company.toLowerCase()] = 1; if (host(p.website)) sites[host(p.website)] = 1; });
       for (var i = 0; i < data.length; i++) {
         var d = data[i] || {}, name = str(d.company);
-        if (!name || have[name.toLowerCase()]) { skip++; continue; }
-        have[name.toLowerCase()] = 1;
+        if (!name || have[name.toLowerCase()] || (host(d.website) && sites[host(d.website)])) { skip++; continue; }
+        have[name.toLowerCase()] = 1; if (host(d.website)) sites[host(d.website)] = 1;
+        var social = {}, fit = {};
+        CRM.SOCIALS.forEach(function (s) { var x = d.social && d.social[s[0]]; if (x && typeof x === "object") social[s[0]] = { followers: num(x.followers, 0, 1e9), level: num(x.level, 0, 3) || 0, last_post: day(x.last_post) }; });
+        CRM.SERVICES.forEach(function (s) { var v = d.service_fit && num(d.service_fit[s.id], 1, 5); if (v) fit[s.id] = Math.round(v); });
         var msg = str(d.message), chan = CRM.OUT_CHANNELS.some(function (c) { return c[0] === d.channel; }) ? d.channel : d.email ? "email" : d.instagram ? "instagram" : d.phone ? "telefono" : "email";
         await ins("prospects", { company: name, website: str(d.website), sector: str(d.sector), city: str(d.city), contact_name: str(d.contact_name), email: str(d.email), phone: str(d.phone), instagram: str(d.instagram), facebook: str(d.facebook), linkedin: str(d.linkedin),
           services: (Array.isArray(d.services) ? d.services : []).filter(function (x) { return CRM.SERVICES.some(function (y) { return y.id === x; }); }), research: str(d.research), angle: str(d.angle), video_url: /^https?:\/\//.test(str(d.video_url)) ? str(d.video_url) : "", message: msg, followup_message: str(d.followup_message), channel: chan,
-          status: msg ? "revisione" : "trovato", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, notes: str(d.notes), discard_reason: "" });
+          status: msg ? "revisione" : "trovato", sent_at: null, followup_due: null, followup_sent_at: null, lead_id: null, notes: str(d.notes), discard_reason: "",
+          province: str(d.province).slice(0, 4).toUpperCase(), region: str(d.region), tiktok: str(d.tiktok), has_site: bool(d.has_site), site_notes: str(d.site_notes), social: social, ads_active: bool(d.ads_active), ads_count: num(d.ads_count, 0, 100000), google_reviews: num(d.google_reviews, 0, 1e7), google_rating: num(d.google_rating, 0, 5), score: num(d.score, 1, 5) && Math.round(num(d.score, 1, 5)), service_fit: fit, checked_at: day(d.checked_at) });
         ok++;
       }
-      closeModal(); toast(ok + " importati" + (skip ? ", " + skip + " saltati (senza nome o già presenti)" : "") + ".");
+      closeModal(); toast(ok + " importati" + (skip ? ", " + skip + " saltati (senza nome o già presenti per nome o sito)" : "") + ".");
     },
     book: async function (v) {
       var b = S.ui.book; if (!b.time) throw new Error("Scegli un orario.");
@@ -957,6 +997,7 @@
   var C = {
     pStatusSel: function (el) { S.ui.pStatus = el.value; render(); },
     pService: function (el) { S.ui.pService = el.value; render(); },
+    pFilter: function (el) { S.ui[el.dataset.k] = el.value; render(); },
     pDue: function (el) { run(function () { return upd("prospects", el.dataset.id, { followup_due: el.value || null }); }); },
     pFile: function (el) { var f = el.files[0]; if (!f) return; f.text().then(function (t) { el.form.querySelector("[name=json]").value = t; }); },
     pickPhotos: function (el) { el.nextElementSibling.textContent = el.files.length ? el.files.length + " foto " + (el.files.length === 1 ? "pronta" : "pronte") : "Allega foto"; },

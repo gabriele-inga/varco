@@ -19,7 +19,12 @@ Supabase (Postgres + login); i permessi li applica il database, non il browser.
   sul canale giusto, ma **l'invio lo fa sempre una persona**; "Segna come inviato"
   mette il follow-up in calendario a 5 giorni; "Ha risposto" crea il lead.
   "Importa" carica la lista preparata dall'agente di ricerca
-  (`prompts/prospect-ricerca.md`). "Copia scheda per il video" passa i dati
+  (`prompts/prospect-ricerca.md`). Ogni azienda importata porta la sua
+  **scheda digitale** (sito sì/no, livello di ogni social da 0 a 3, inserzioni
+  Meta attive, recensioni Google, punteggio 1–5, voto di adattamento per
+  servizio): la lista si filtra per punteggio, sito e ads, e "Copertura per
+  servizio" mostra quanti prospect ha ogni servizio, per non concentrare i casi
+  studio su due o tre. I doppioni si riconoscono dal nome o dal sito. "Copia scheda per il video" passa i dati
   all'agente che prepara il video su misura (`prompts/prospect-video.md`,
   `tools/prospect-video.mjs`).
 - **Lead** — funnel a colonne sul metodo Varco (Nuovo → Contattato → Audit fissato →
