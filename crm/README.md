@@ -121,6 +121,23 @@ provarlo; non è condiviso tra persone e non protegge niente.
 Dopo il primo deploy conviene aprire `/crm` con la console del browser aperta: se la
 Content-Security-Policy blocca qualcosa lo dice lì, con il nome dell'origine.
 
+## Riepilogo del mattino su Telegram
+
+Ogni mattina `api/crm-digest.js` manda al bot Telegram un messaggio unico con:
+appuntamenti di oggi e di domani, scadenze di oggi e in ritardo (solo progetti
+attivi), lead da ricontattare, lead nuovi, lead fermi da più di 7 giorni senza
+prossima azione, follow-up dell'outreach da mandare, prospect da rivedere e
+pronti. È in sola lettura: non modifica il CRM e non scrive a clienti o lead.
+
+- **Orario**: lo decide `crons` in `vercel.json` (`20 6 * * *`, ora UTC: le 7:20
+  d'inverno e le 8:20 con l'ora legale). Sul piano gratuito di Vercel l'invio
+  può arrivare in qualunque momento dell'ora indicata.
+- **Da impostare su Vercel** (Settings → Environment Variables, poi nuovo deploy):
+  `CRON_SECRET`, una stringa casuale lunga. Senza, la funzione rifiuta ogni
+  chiamata e il riepilogo non parte.
+- **Facoltativo**: `CRM_DIGEST_CHAT_ID` per mandarlo a una chat diversa da
+  quella dei moduli del sito (`TELEGRAM_CHAT_ID`).
+
 ## Collegare Google Calendar (facoltativo, ~10 minuti)
 
 Serve solo un progetto Google Cloud dell'agenzia, gratuito. Fai l'accesso con

@@ -285,6 +285,7 @@ crm/                      Area riservata su /crm: CRM interno (lead, clienti,
 supabase/schema.sql       Database del CRM (tabelle e permessi). Non va online.
 api/crm-users.js          Funzione Vercel che crea gli accessi del CRM.
 api/crm-calendar.js       Funzione Vercel: prenotazioni dei clienti e Google Calendar.
+api/crm-digest.js         Funzione Vercel: riepilogo del mattino del CRM su Telegram.
 css/style.css             Foglio di stile unico
 js/main.js                Menu, FAQ, reveal, palco video, invio modulo
 js/chat.js                Widget assistente
