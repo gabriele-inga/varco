@@ -193,7 +193,13 @@
       signIn: async function (email, password) { ok(await sb.auth.signInWithPassword({ email: String(email).trim(), password: password })); },
       signOut: async function () { await sb.auth.signOut(); },
       changePassword: async function (pw) { ok(await sb.auth.updateUser({ password: pw })); },
-      list: async function (table) { return ok(await sb.from(table).select("*").limit(5000)); },
+      /* Il cliente non legge direttamente clients e calendar_events, che
+         contengono note interne: passa da funzioni che restituiscono solo le
+         colonne del portale. Per il team quelle funzioni sono vuote. */
+      list: async function (table) {
+        var rows = ok(await sb.from(table).select("*").limit(5000)), fn = { clients: "my_client", calendar_events: "my_events" }[table];
+        return rows.length || !fn ? rows : ok(await sb.rpc(fn));
+      },
       insert: async function (table, row) { return ok(await sb.from(table).insert(row).select().single()); },
       update: async function (table, id, patch) { return ok(await sb.from(table).update(patch).eq("id", id).select().single()); },
       remove: async function (table, id) { ok(await sb.from(table).delete().eq("id", id)); },
