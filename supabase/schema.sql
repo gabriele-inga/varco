@@ -357,8 +357,24 @@ end $$;
 drop policy if exists own_profile on public.profiles;
 create policy own_profile on public.profiles for select to authenticated using (id = auth.uid());
 
+-- clients e calendar_events contengono anche dati solo per il team (note
+-- interne, link, provenienza, lead collegato) e la RLS non sa nascondere le
+-- colonne: il cliente non legge le tabelle, ma queste due funzioni, che
+-- restituiscono solo cio' che il portale mostra.
 drop policy if exists client_read on public.clients;
-create policy client_read on public.clients for select to authenticated using (id = public.my_client_id());
+drop function if exists public.my_client();
+create function public.my_client() returns table (id uuid, created_at timestamptz, name text, company text, email text, phone text)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.created_at, c.name, c.company, c.email, c.phone from public.clients c where c.id = public.my_client_id();
+$$;
+drop function if exists public.my_events();
+create function public.my_events() returns table (id uuid, created_at timestamptz, title text, kind text, date date, "time" time, end_time time, link text, client_id uuid, client_visible boolean, booked_by uuid)
+language sql stable security definer set search_path = public as $$
+  select e.id, e.created_at, e.title, e.kind, e.date, e."time", e.end_time, e.link, e.client_id, e.client_visible, e.booked_by
+    from public.calendar_events e where e.client_visible and e.client_id = public.my_client_id();
+$$;
+revoke all on function public.my_client(), public.my_events() from public, anon;
+grant execute on function public.my_client(), public.my_events() to authenticated;
 
 drop policy if exists client_read on public.projects;
 create policy client_read on public.projects for select to authenticated using (client_id = public.my_client_id());
@@ -380,10 +396,9 @@ drop policy if exists client_write on public.updates;
 create policy client_write on public.updates for insert to authenticated
   with check (author_id = auth.uid() and author_role = 'client' and client_visible and public.is_my_project(project_id));
 
--- Il cliente vede solo gli appuntamenti collegati a lui e marcati visibili.
+-- Il cliente vede solo gli appuntamenti collegati a lui e marcati visibili,
+-- senza le note: passa da my_events() (vedi sopra).
 drop policy if exists client_read on public.calendar_events;
-create policy client_read on public.calendar_events for select to authenticated
-  using (client_visible and client_id = public.my_client_id());
 
 -- ---- foto --------------------------------------------------------------------
 -- Il cliente vede le foto delle fasi dei suoi progetti e quelle dei messaggi
